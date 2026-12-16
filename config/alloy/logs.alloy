@@ -7,8 +7,10 @@
 // user names). It runs as a non-root user, holds no secrets and sees only the
 // logs and the GeoIP files.
 //
-// Web log format: Caddy's JSON access log, or Nginx with the log_format in
-// examples/nginx.conf (same field names).
+// Web log format: Caddy's JSON access log, or Nginx or Apache with the
+// formats in examples/ (same field names). Keep the response headers in the
+// log: "exposed" needs the Content-Type to tell a real file from a site that
+// answers every path with its HTML page.
 //
 // Loki labels (few values each): job, category, country.
 // Structured metadata (many values, filterable in LogQL): ip, city,
@@ -16,6 +18,8 @@
 // the network (1.2.3.0, 2001:db8:1::); attacks and SSH keep the full address.
 //
 // Categories:
+//   exposed        a secret, repository or backup path was answered with 2xx
+//                  and not as an HTML page: the file is probably public
 //   visit          a normal request to the site
 //   bot            a crawler, scanner or script by its user agent
 //   web_probe      a path that only exists on other software (.env, wp-login…)
@@ -52,6 +56,8 @@ loki.process "web" {
 			uri    = "request.uri",
 			ua     = "request.headers.\"User-Agent\"[0]",
 			ts     = "ts",
+			status = "status",
+			ctype  = "resp_headers.\"Content-Type\"[0]",
 		}
 	}
 
@@ -82,6 +88,13 @@ loki.process "web" {
 		expression = "^(?P<m_proxy>(?i:https?://))"
 	}
 
+	// Files that must never be served: secrets, repositories, backups and
+	// dumps. A 2xx answer to one of these is "exposed" (see below).
+	stage.regex {
+		source     = "uri"
+		expression = "(?i)(?P<m_secret>/\\.(?:env(?:\\.[a-z]+)?|git/|svn/|hg/|aws/|ssh/|htpasswd|npmrc|pgpass|dockercfg|docker/config\\.json)|/id_(?:rsa|dsa|ecdsa|ed25519)\\b|/wp-config\\.php\\.(?:bak|old|save|swp|orig)|\\.(?:sql|sql\\.gz|bak|old|swp|tar|tar\\.gz|tgz|zip|7z|rar)(?:$|\\?)|/(?:config|settings|credentials|secrets)\\.(?:json|ya?ml|php|ini|env)(?:$|\\?)|/actuator/(?:env|heapdump)|/server-status|/phpinfo\\.php|/docker-compose\\.ya?ml)"
+	}
+
 	stage.regex {
 		source     = "uri"
 		expression = "(?i)(?P<m_probe>/\\.(?:env|git|svn|hg|aws|ssh|ds_store|htaccess|htpasswd|vscode)|wp-(?:login|admin|includes|content|config)|xmlrpc|phpmyadmin|/pma/|\\.php\\b|\\.aspx?\\b|\\.jsp\\b|cgi-bin|/actuator|/vendor/|/boaform|/hnap1|\\.cgi\\b|/manager/html|/solr/|/telescope|/owa/|/autodiscover|/\\.well-known/security\\.txt\\.php|\\.\\./|%2e%2e|/etc/passwd|\\.(?:sql|bak|old|swp)(?:$|\\?)|^/admin|/config\\.(?:json|js|yml|yaml|php)|/server-status|/druid/)"
@@ -94,7 +107,7 @@ loki.process "web" {
 
 	stage.template {
 		source   = "category"
-		template = "{{ if not .ip }}none{{ else if .m_dl }}download_link{{ else if .m_cmd }}command{{ else if .m_proxy }}proxy{{ else if .m_probe }}web_probe{{ else if .m_bot }}bot{{ else }}visit{{ end }}"
+		template = "{{ if not .ip }}none{{ else if and .m_secret (eq (regexReplaceAll \"^2[0-9][0-9]$\" (print .status) \"ok\") \"ok\") (ne (regexReplaceAll \"^(?i)text/html.*$\" (print .ctype) \"html\") \"html\") }}exposed{{ else if .m_dl }}download_link{{ else if .m_cmd }}command{{ else if .m_proxy }}proxy{{ else if or .m_probe .m_secret }}web_probe{{ else if .m_bot }}bot{{ else }}visit{{ end }}"
 	}
 
 	// A line that is not the expected JSON (for example Nginx's default

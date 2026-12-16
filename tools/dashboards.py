@@ -10,12 +10,13 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "config" / "grafana" / "d
 
 # ---------------------------------------------------------------- Traffic --
 COLORS = {
+ "exposed": "#ffffff", "crowdsec_ban": "#8e1b1b",
  "visit": "#3fa9f5", "bot": "#8a8f98", "web_probe": "#f5b400", "proxy": "#1fc7a6",
  "command": "#ff4d8d", "download_link": "#ff2d2d", "ssh_login": "#4caf50",
  "ssh_bruteforce": "#ff7a1a", "ssh_silent": "#5c6370", "ssh_garbage": "#a98bf2", "ssh_banned": "#b71c1c",
 }
 DS = {"type": "loki", "uid": "loki"}
-SEL = '{job=~"web|ssh|fail2ban", category=~"$category", country=~"$country"}'
+SEL = '{job=~"web|ssh|fail2ban|crowdsec", category=~"$category", country=~"$country"}'
 def color_overrides(field_by_name=None):
   out=[]
   for c,col in COLORS.items():
@@ -28,7 +29,7 @@ refs=[chr(ord("A")+i) for i in range(len(COLORS))]
 geo_targets=[]; geo_layers=[]
 for ref,(c,col) in zip(refs,COLORS.items()):
   geo_targets.append({"refId":ref,"datasource":DS,"queryType":"instant","editorMode":"code",
-    "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range]))' % c})
+    "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range]))' % c})
   geo_layers.append({"type":"markers","name":c,"tooltip":True,"filterData":{"id":"byRefId","options":ref},
     "location":{"mode":"coords","latitude":"lat","longitude":"lon"},
     "config":{"showLegend":False,
@@ -116,10 +117,10 @@ panels.append({
  "options":{"showHeader":True,"cellHeight":"sm","sortBy":[{"displayName":"when","desc":True}]}
 })
 panels.append({
- "id":5,"type":"logs","title":"SSH and fail2ban","datasource":DS,
+ "id":5,"type":"logs","title":"SSH, fail2ban and CrowdSec","datasource":DS,
  "gridPos":{"x":0,"y":46,"w":24,"h":10},
  "targets":[{"refId":"A","datasource":DS,"queryType":"range","editorMode":"code",
-   "expr":'{job=~"ssh|fail2ban", category=~"$category", country=~"$country"}'}],
+   "expr":'{job=~"ssh|fail2ban|crowdsec", category=~"$category", country=~"$country"}'}],
  "options":{"showTime":True,"wrapLogMessage":True,"sortOrder":"Descending","enableLogDetails":True,"dedupStrategy":"none"}
 })
 panels.append({
@@ -174,11 +175,49 @@ perf_panels.append({
    {"matcher":{"id":"byName","options":"5xx"},"properties":[{"id":"noValue","value":"0"}]}]},
  "options":{"showHeader":True,"cellHeight":"sm"}
 })
+
+# ------------------------------------------------------------ key numbers --
+KPIS = [
+ (20, "Exposed files", 'category="exposed"', [{"color":"#4caf50","value":None},{"color":"#ff2d2d","value":1}],
+  "A secret, repository or backup path answered with 2xx and not as an HTML page. Open the table below and check each one."),
+ (21, "Web attacks", 'category=~"web_probe|proxy|command|download_link"', [{"color":"#f5b400","value":None}], ""),
+ (22, "SSH attempts", 'category=~"ssh_bruteforce|ssh_silent|ssh_garbage"', [{"color":"#ff7a1a","value":None}], ""),
+ (23, "Banned", 'category=~"ssh_banned|crowdsec_ban"', [{"color":"#b71c1c","value":None}], "fail2ban and CrowdSec bans"),
+ (24, "SSH logins", 'category="ssh_login"', [{"color":"#4caf50","value":None}], "Successful logins. Check you know each one."),
+ (25, "Visits", 'category="visit"', [{"color":"#3fa9f5","value":None}], ""),
+]
+kpi_panels=[]
+for i,(pid,title,sel,steps,desc) in enumerate(KPIS):
+  kpi_panels.append({"id":pid,"type":"stat","title":title,"description":desc,"datasource":DS,
+   "gridPos":{"x":i*4,"y":0,"w":4,"h":4},
+   "targets":[{"refId":"A","datasource":DS,"queryType":"instant","editorMode":"code",
+     "expr":'sum(count_over_time({job=~"web|ssh|fail2ban|crowdsec", %s, country=~"$country"} [$__range])) or vector(0)' % sel}],
+   "fieldConfig":{"defaults":{"unit":"short","decimals":0,"color":{"mode":"thresholds"},
+     "thresholds":{"mode":"absolute","steps":steps}},"overrides":[]},
+   "options":{"reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":False},"colorMode":"value",
+     "graphMode":"none","textMode":"value","justifyMode":"center"}})
+kpi_panels.append({
+ "id":26,"type":"table","title":"Exposed files: a secret path was served","datasource":DS,
+ "description":"Each row is a request for a secret, repository or backup path that got a 2xx answer that was not an HTML page. Remove the file from the web root and rotate any secret it held.",
+ "gridPos":{"x":0,"y":0,"w":24,"h":6},
+ "targets":[{"refId":"A","datasource":DS,"queryType":"range","editorMode":"code","maxLines":200,
+   "expr":'{job="web", category="exposed"} | json uri="request.uri", status="status", size="size", ctype="resp_headers.\\"Content-Type\\"[0]" | line_format "{{.uri}}"'}],
+ "transformations":[
+   {"id":"extractFields","options":{"source":"labels","format":"json","replace":False,"keepTime":False}},
+   {"id":"organize","options":{
+     "excludeByName":{"Line":True,"id":True,"tsNs":True,"labels":True,"labelTypes":True,"job":True,"filename":True,"__error__":True,
+        "service_name":True,"detected_level":True,"route":True,"lat":True,"lon":True,"asn":True,"country_name":True,"category":True},
+     "indexByName":{"Time":0,"uri":1,"status":2,"size":3,"ctype":4,"ip":5,"country":6,"city":7,"org":8},
+     "renameByName":{"Time":"when","size":"bytes","ctype":"content type","org":"network"}}}],
+ "fieldConfig":{"defaults":{"custom":{"filterable":True},"noValue":"Nothing exposed in this time range"},"overrides":[
+   {"matcher":{"id":"byName","options":"uri"},"properties":[{"id":"custom.cellOptions","value":{"type":"color-text"}},{"id":"color","value":{"mode":"fixed","fixedColor":"#ff2d2d"}}]}]},
+ "options":{"showHeader":True,"cellHeight":"sm","sortBy":[{"displayName":"when","desc":True}]}
+})
 var=lambda name,label:{"name":name,"label":label,"type":"query","datasource":DS,
   "query":{"label":name,"refId":"LokiVariableQueryEditor-VariableQuery","stream":"","type":1},
   "definition":f"label_values({name})","multi":True,"includeAll":True,"allValue":".*",
   "current":{"selected":True,"text":["All"],"value":["$__all"]},"refresh":2,"sort":1}
-order=[p for p in panels if p["id"] in (1,2)]+perf_panels+[p for p in panels if p["id"] not in (1,2)]
+order=kpi_panels+[p for p in panels if p["id"] in (1,2)]+perf_panels+[p for p in panels if p["id"] not in (1,2)]
 y=0
 for p in order:
   p["gridPos"]["y"]=y

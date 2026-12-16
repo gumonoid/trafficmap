@@ -79,6 +79,491 @@
   },
   "panels": [
     {
+      "id": 20,
+      "type": "stat",
+      "title": "Exposed files",
+      "description": "A secret, repository or backup path answered with 2xx and not as an HTML page. Open the table below and check each one.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"exposed\", country=~\"$country\"} [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4caf50",
+                "value": null
+              },
+              {
+                "color": "#ff2d2d",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Web attacks",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=~\"web_probe|proxy|command|download_link\", country=~\"$country\"} [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#f5b400",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "SSH attempts",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=~\"ssh_bruteforce|ssh_silent|ssh_garbage\", country=~\"$country\"} [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ff7a1a",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Banned",
+      "description": "fail2ban and CrowdSec bans",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=~\"ssh_banned|crowdsec_ban\", country=~\"$country\"} [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#b71c1c",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "SSH logins",
+      "description": "Successful logins. Check you know each one.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_login\", country=~\"$country\"} [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#4caf50",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Visits",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum(count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"visit\", country=~\"$country\"} [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3fa9f5",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "Exposed files: a secret path was served",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Each row is a request for a secret, repository or backup path that got a 2xx answer that was not an HTML page. Remove the file from the web root and rotate any secret it held.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "editorMode": "code",
+          "maxLines": 200,
+          "expr": "{job=\"web\", category=\"exposed\"} | json uri=\"request.uri\", status=\"status\", size=\"size\", ctype=\"resp_headers.\\\"Content-Type\\\"[0]\" | line_format \"{{.uri}}\""
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "id": true,
+              "tsNs": true,
+              "labels": true,
+              "labelTypes": true,
+              "job": true,
+              "filename": true,
+              "__error__": true,
+              "service_name": true,
+              "detected_level": true,
+              "route": true,
+              "lat": true,
+              "lon": true,
+              "asn": true,
+              "country_name": true,
+              "category": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "uri": 1,
+              "status": 2,
+              "size": 3,
+              "ctype": 4,
+              "ip": 5,
+              "country": 6,
+              "city": 7,
+              "org": 8
+            },
+            "renameByName": {
+              "Time": "when",
+              "size": "bytes",
+              "ctype": "content type",
+              "org": "network"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          },
+          "noValue": "Nothing exposed in this time range"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "uri"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ff2d2d"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "when",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
       "id": 1,
       "type": "geomap",
       "title": "Where requests come from",
@@ -88,7 +573,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 10,
         "w": 24,
         "h": 15
       },
@@ -101,7 +586,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"visit\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"exposed\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "B",
@@ -111,7 +596,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"bot\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"crowdsec_ban\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "C",
@@ -121,7 +606,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"web_probe\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"visit\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "D",
@@ -131,7 +616,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"proxy\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"bot\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "E",
@@ -141,7 +626,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"command\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"web_probe\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "F",
@@ -151,7 +636,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"download_link\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"proxy\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "G",
@@ -161,7 +646,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"ssh_login\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"command\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "H",
@@ -171,7 +656,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"ssh_bruteforce\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"download_link\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "I",
@@ -181,7 +666,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"ssh_silent\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_login\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "J",
@@ -191,7 +676,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"ssh_garbage\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_bruteforce\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "K",
@@ -201,7 +686,27 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=\"ssh_banned\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_silent\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+        },
+        {
+          "refId": "L",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_garbage\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+        },
+        {
+          "refId": "M",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "instant",
+          "editorMode": "code",
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_banned\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         }
       ],
       "transformations": [
@@ -275,11 +780,77 @@
         "layers": [
           {
             "type": "markers",
-            "name": "visit",
+            "name": "exposed",
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
               "options": "A"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#ffffff"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "crowdsec_ban",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "B"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#8e1b1b"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "visit",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "C"
             },
             "location": {
               "mode": "coords",
@@ -312,7 +883,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "B"
+              "options": "D"
             },
             "location": {
               "mode": "coords",
@@ -345,7 +916,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "C"
+              "options": "E"
             },
             "location": {
               "mode": "coords",
@@ -378,7 +949,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "D"
+              "options": "F"
             },
             "location": {
               "mode": "coords",
@@ -411,7 +982,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "E"
+              "options": "G"
             },
             "location": {
               "mode": "coords",
@@ -444,7 +1015,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "F"
+              "options": "H"
             },
             "location": {
               "mode": "coords",
@@ -477,7 +1048,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "G"
+              "options": "I"
             },
             "location": {
               "mode": "coords",
@@ -510,7 +1081,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "H"
+              "options": "J"
             },
             "location": {
               "mode": "coords",
@@ -543,7 +1114,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "I"
+              "options": "K"
             },
             "location": {
               "mode": "coords",
@@ -576,7 +1147,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "J"
+              "options": "L"
             },
             "location": {
               "mode": "coords",
@@ -609,7 +1180,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "K"
+              "options": "M"
             },
             "location": {
               "mode": "coords",
@@ -649,7 +1220,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 25,
         "w": 24,
         "h": 9
       },
@@ -663,7 +1234,7 @@
           "queryType": "range",
           "editorMode": "code",
           "legendFormat": "{{category}}",
-          "expr": "sum by (category) (count_over_time({job=~\"web|ssh|fail2ban\", category=~\"$category\", country=~\"$country\"} [$__interval]))"
+          "expr": "sum by (category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=~\"$category\", country=~\"$country\"} [$__interval]))"
         }
       ],
       "interval": "5m",
@@ -687,6 +1258,36 @@
           "decimals": 0
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "exposed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ffffff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "crowdsec_ban"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e1b1b"
+                }
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -876,7 +1477,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 34,
         "w": 24,
         "h": 1
       },
@@ -893,7 +1494,7 @@
       "interval": "1m",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 35,
         "w": 12,
         "h": 9
       },
@@ -1012,7 +1613,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 25,
+        "y": 35,
         "w": 12,
         "h": 9
       },
@@ -1073,7 +1674,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 44,
         "w": 24,
         "h": 10
       },
@@ -1290,7 +1891,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 54,
         "w": 24,
         "h": 10
       },
@@ -1303,7 +1904,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "topk(200, sum by (ip, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban\", category=~\"$category\", country=~\"$country\"} [$__range])))"
+          "expr": "topk(200, sum by (ip, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=~\"$category\", country=~\"$country\"} [$__range])))"
         }
       ],
       "transformations": [
@@ -1373,49 +1974,57 @@
                   {
                     "type": "value",
                     "options": {
+                      "exposed": {
+                        "color": "#ffffff",
+                        "index": 0
+                      },
+                      "crowdsec_ban": {
+                        "color": "#8e1b1b",
+                        "index": 1
+                      },
                       "visit": {
                         "color": "#3fa9f5",
-                        "index": 0
+                        "index": 2
                       },
                       "bot": {
                         "color": "#8a8f98",
-                        "index": 1
+                        "index": 3
                       },
                       "web_probe": {
                         "color": "#f5b400",
-                        "index": 2
+                        "index": 4
                       },
                       "proxy": {
                         "color": "#1fc7a6",
-                        "index": 3
+                        "index": 5
                       },
                       "command": {
                         "color": "#ff4d8d",
-                        "index": 4
+                        "index": 6
                       },
                       "download_link": {
                         "color": "#ff2d2d",
-                        "index": 5
+                        "index": 7
                       },
                       "ssh_login": {
                         "color": "#4caf50",
-                        "index": 6
+                        "index": 8
                       },
                       "ssh_bruteforce": {
                         "color": "#ff7a1a",
-                        "index": 7
+                        "index": 9
                       },
                       "ssh_silent": {
                         "color": "#5c6370",
-                        "index": 8
+                        "index": 10
                       },
                       "ssh_garbage": {
                         "color": "#a98bf2",
-                        "index": 9
+                        "index": 11
                       },
                       "ssh_banned": {
                         "color": "#b71c1c",
-                        "index": 10
+                        "index": 12
                       }
                     }
                   }
@@ -1446,7 +2055,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 64,
         "w": 24,
         "h": 12
       },
@@ -1551,49 +2160,57 @@
                   {
                     "type": "value",
                     "options": {
+                      "exposed": {
+                        "color": "#ffffff",
+                        "index": 0
+                      },
+                      "crowdsec_ban": {
+                        "color": "#8e1b1b",
+                        "index": 1
+                      },
                       "visit": {
                         "color": "#3fa9f5",
-                        "index": 0
+                        "index": 2
                       },
                       "bot": {
                         "color": "#8a8f98",
-                        "index": 1
+                        "index": 3
                       },
                       "web_probe": {
                         "color": "#f5b400",
-                        "index": 2
+                        "index": 4
                       },
                       "proxy": {
                         "color": "#1fc7a6",
-                        "index": 3
+                        "index": 5
                       },
                       "command": {
                         "color": "#ff4d8d",
-                        "index": 4
+                        "index": 6
                       },
                       "download_link": {
                         "color": "#ff2d2d",
-                        "index": 5
+                        "index": 7
                       },
                       "ssh_login": {
                         "color": "#4caf50",
-                        "index": 6
+                        "index": 8
                       },
                       "ssh_bruteforce": {
                         "color": "#ff7a1a",
-                        "index": 7
+                        "index": 9
                       },
                       "ssh_silent": {
                         "color": "#5c6370",
-                        "index": 8
+                        "index": 10
                       },
                       "ssh_garbage": {
                         "color": "#a98bf2",
-                        "index": 9
+                        "index": 11
                       },
                       "ssh_banned": {
                         "color": "#b71c1c",
-                        "index": 10
+                        "index": 12
                       }
                     }
                   }
@@ -1771,14 +2388,14 @@
     {
       "id": 5,
       "type": "logs",
-      "title": "SSH and fail2ban",
+      "title": "SSH, fail2ban and CrowdSec",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
         "x": 0,
-        "y": 66,
+        "y": 76,
         "w": 24,
         "h": 10
       },
@@ -1791,7 +2408,7 @@
           },
           "queryType": "range",
           "editorMode": "code",
-          "expr": "{job=~\"ssh|fail2ban\", category=~\"$category\", country=~\"$country\"}"
+          "expr": "{job=~\"ssh|fail2ban|crowdsec\", category=~\"$category\", country=~\"$country\"}"
         }
       ],
       "options": {
@@ -1808,7 +2425,7 @@
       "title": "",
       "gridPos": {
         "x": 0,
-        "y": 76,
+        "y": 86,
         "w": 24,
         "h": 2
       },
