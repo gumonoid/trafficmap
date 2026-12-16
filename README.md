@@ -1,61 +1,98 @@
 # trafficmap
 
-See where your server's traffic comes from, what it wants, and how the server is doing. One `docker compose` stack on your own server; nothing is sent anywhere.
+**Tells you when your server leaks a file, who is attacking it and how it is doing, in plain words.** A self-hosted stack for one Linux server with a website. It reads the logs you already have and sends nothing anywhere.
 
-- **Map** of requests by place, coloured by what they are: visits, bots, probes for `.env` or `wp-login`, open-proxy attempts, shell commands, links to malware, SSH brute force, fail2ban bans.
-- **When and what**: events over time by category.
-- **Performance**: requests per second by status, p95 response time per endpoint, an endpoint table (requests, rps, p50, p95, max, 5xx).
-- **Who**: top sources with country, city and network; the raw request list; the SSH and fail2ban log.
-- **Server**: CPU, memory, disk, network, load, and CPU and memory per Docker container.
+- **Exposed files.** A request for `.env`, `.git/`, a key, a backup or a database dump that your server *answered* with the file is flagged at once. Sites that answer every path with their HTML page do not trigger it.
+- **Alerts** to Telegram, Discord, Slack or a webhook for an exposed file, an SSH login, many 5xx errors, disk or memory almost full.
+- **A daily digest** in plain words: what was attacked from where, what got banned, who logged in, how fast the site was.
+- **A map** of where requests come from, coloured by what they are: visits, bots, probes, open-proxy attempts, shell commands, malware links, SSH brute force, fail2ban and CrowdSec bans.
+- **Performance**: requests per second, p95 response time per endpoint, an endpoint table.
+- **Server**: CPU, memory, disk, network and every Docker container.
+- **The last days at once.** On the first start it reads your existing logs, so the map is not empty.
+- **Privacy by default.** Ordinary visitors' addresses are shortened to their network and kept 7 days; attacks keep the full address as evidence.
 
-![Map of where requests come from and events over time](docs/traffic-map.png)
+![Key numbers, exposed files and the map](docs/overview.png)
 
 ![Requests per second, p95 by endpoint and the endpoint table](docs/performance.png)
 
 <sub>Screenshots with generated demo traffic.</sub>
 
-Built on Grafana Alloy, Loki, Prometheus and Grafana, with IP geolocation from [DB-IP Lite](https://db-ip.com).
-
 ## Requirements
 
-- Linux with Docker and the Compose plugin; about 2.5 GB of RAM to spare (memory limits: Loki 1 GB, Prometheus 1 GB, Grafana 512 MB, Alloy 640 MB).
-- A web server that writes a JSON access log: **Caddy** (its default), **Nginx** with the `log_format` in [`examples/nginx.conf`](examples/nginx.conf) or **Apache** with the `LogFormat` in [`examples/apache.conf`](examples/apache.conf).
-- Optional: sshd logging to `/var/log/auth.log` (Debian, Ubuntu) and fail2ban.
+- Linux with Docker and the Compose plugin. The stack uses about 350 to 600 MB of RAM; `init` picks smaller limits on servers with less than 3 GB.
+- A web server that writes a JSON access log: **Caddy** (its default), **Nginx** or **Apache** with the formats in [`examples/`](examples/).
+- Optional: sshd logging to `/var/log/auth.log` (Debian, Ubuntu), fail2ban, CrowdSec.
 
 ## Quick start
 
 ```sh
 git clone https://github.com/gumonoid/trafficmap && cd trafficmap
-cp .env.example .env
-# edit .env: WEB_LOG_DIR, WEB_LOG_FILES, GRAFANA_ADMIN_PASSWORD (openssl rand -hex 16)
-./trafficmap.sh up
+./trafficmap.sh init    # finds your web server's log, writes .env with a Grafana password
+./trafficmap.sh up      # downloads GeoIP, starts, reads the logs you already have
 ```
 
-`up` checks `.env` and that the logs are readable, downloads the GeoIP files if they are missing and starts the stack. Then, from your computer:
+Then, from your computer:
 
 ```sh
 ssh -L 3000:127.0.0.1:3000 you@your-server
 ```
 
-and open <http://localhost:3000> (user `admin`). Dashboards are in the **trafficmap** folder.
+and open <http://localhost:3000> (user `admin`, password in `.env`). Dashboards are in the **trafficmap** folder.
 
-Refresh the GeoIP files monthly (DB-IP publishes a new file each month):
+Two cron lines (as the user that runs Docker):
 
 ```cron
-17 4 3 * * /path/to/trafficmap/trafficmap.sh geoip >>/var/log/trafficmap-geoip.log 2>&1
+# GeoIP data is published monthly
+17 4 3 * * /path/to/trafficmap/trafficmap.sh geoip >/dev/null
+# the daily digest
+5 8 * * * /path/to/trafficmap/trafficmap.sh digest --send >/dev/null
 ```
 
-Other commands: `./trafficmap.sh status`, `stop`, `check`.
+Other commands: `status`, `stop`, `check`, `digest` (prints it).
+
+## Alerts and the digest
+
+Set one or more channels in `.env`, then run `./trafficmap.sh up` again:
+
+| Channel | `.env` |
+| --- | --- |
+| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: create a bot with @BotFather, send it a message, read `chat.id` from `https://api.telegram.org/bot<token>/getUpdates` |
+| Discord | `DISCORD_WEBHOOK_URL` |
+| Slack | `SLACK_WEBHOOK_URL` |
+| Anything else | `NOTIFY_WEBHOOK_URL`: Grafana's JSON alert webhook; the digest posts `{"text": ...}` |
+
+Alerts:
+
+| Alert | When |
+| --- | --- |
+| Exposed file served | a secret, repository or backup path got a 2xx answer that was not an HTML page |
+| SSH login | any successful login, with the address and country |
+| Many server errors | more than 5% of requests failed with 5xx for 5 minutes (at least 10) |
+| Disk almost full | `/` above 90% for 10 minutes |
+| Memory almost full | above 90% for 15 minutes |
+
+The rules are in [`config/grafana/alerting/rules.yaml`](config/grafana/alerting/rules.yaml). Without a channel the alerts show in Grafana only. Tokens stay in Grafana's environment and are never written to a file by trafficmap.
+
+The digest looks like this:
+
+```text
+trafficmap, web-1, last 24 hours
+🔴 Exposed files: /backup.sql (1). Remove them from the web root and rotate any secret they held.
+Web attacks: 900 (most from VN (111), SG (109), CN (109), RU (107), BR (102))
+SSH: 260 attempts, 17 banned, logins from 95.42.1.2 (1)
+Visits: 2615, 5xx: 30, p95 response 0.02 s
+Server: disk 78%, memory 6%
+```
 
 ## Web server setup
 
-**Caddy**: add the `log` block from [`examples/Caddyfile`](examples/Caddyfile) to each site. Keep `mode 0644`: the log reader is not root. Caddy in Docker: point `WEB_LOG_DIR` at the host path of its log volume (`docker volume inspect <volume>`).
+`init` finds a JSON access log of Caddy (also in Docker volumes), Nginx or Apache. If it finds none:
 
-**Nginx**: add the `log_format` and `access_log` from [`examples/nginx.conf`](examples/nginx.conf), then set `WEB_LOG_DIR=/var/log/nginx` and `WEB_LOG_FILES=access.json.log`. Lines that are not this JSON (for example the default combined log, if it goes to the same file) are dropped.
+- **Caddy**: add the `log` block from [`examples/Caddyfile`](examples/Caddyfile) to each site. Keep `mode 0644` (the log reader is not root) and keep the response headers (the Content-Type tells a leaked file from a page). Caddy in Docker: point `WEB_LOG_DIR` at the host path of its log volume.
+- **Nginx**: add the `log_format` and `access_log` from [`examples/nginx.conf`](examples/nginx.conf), then set `WEB_LOG_DIR=/var/log/nginx` and `WEB_LOG_FILES=access.json.log`.
+- **Apache**: add the `LogFormat` and `CustomLog` from [`examples/apache.conf`](examples/apache.conf), then set `WEB_LOG_DIR=/var/log/apache2` and `WEB_LOG_FILES=access.json.log`.
 
-**Apache**: add the `LogFormat` and `CustomLog` from [`examples/apache.conf`](examples/apache.conf), then set `WEB_LOG_DIR=/var/log/apache2` and `WEB_LOG_FILES=access.json.log`.
-
-Behind a CDN or load balancer, make the web server log the real client address (Caddy: `trusted_proxies`; Nginx: `real_ip_header`), or every request comes from the proxy.
+Behind a CDN or load balancer, make the web server log the real client address (Caddy: `trusted_proxies`; Nginx: `real_ip_header`; Apache: `mod_remoteip`), or every request comes from the proxy.
 
 `WEB_LOG_FILES` is a glob of the live log files, for example `{site1,site2}.log`. Do not match rolled copies (`access-2026-01-01T00-00-00.000.log`, `access.log.1`): they would be read again.
 
@@ -63,6 +100,7 @@ Behind a CDN or load balancer, make the web server log the real client address (
 
 | Category | Meaning |
 | --- | --- |
+| `exposed` | a secret, repository or backup path was answered with 2xx and not as an HTML page |
 | `visit` | a normal request |
 | `bot` | a crawler, scanner or script, by user agent |
 | `web_probe` | a path of software you probably do not run (`.env`, `.git`, `wp-login`, `phpmyadmin`, `../`) |
@@ -74,18 +112,29 @@ Behind a CDN or load balancer, make the web server log the real client address (
 | `ssh_silent` | an SSH connection closed before login |
 | `ssh_garbage` | bytes that are not SSH |
 | `ssh_banned` | fail2ban banned the address |
+| `crowdsec_ban` | CrowdSec banned the address (from `/var/log/crowdsec.log`) |
 
 The rules are regular expressions at the top of [`config/alloy/logs.alloy`](config/alloy/logs.alloy). Endpoints fold IDs into `{id}` and long tokens into `{token}`; add your own rules in the `route` template there.
+
+## How it fits with other tools
+
+- **GoAccess** gives a fast report of one access log with very little memory. trafficmap adds SSH, bans, server and container metrics, alerts and the exposed-file check, at the cost of a Docker stack.
+- **CrowdSec** and **fail2ban** block attackers. trafficmap does not block; it shows their bans on the map and in the digest, next to what was attacked.
+- **Netdata** shows far more system metrics. trafficmap shows the server's basics next to who is knocking.
+- **Plausible** and **Umami** count visitors for marketing. trafficmap is about security and health, and keeps visitors' addresses short and briefly.
 
 ## Security
 
 The stack reads data that attackers write (request lines, user agents, SSH user names) and holds a log of your visitors, so it is locked down by default:
 
 - **Grafana is not on the internet.** It listens on `127.0.0.1:3000`; use an SSH tunnel. It refuses to start without `GRAFANA_ADMIN_PASSWORD` (Grafana would otherwise fall back to `admin`/`admin`). If you publish it anyway, put it behind your own reverse proxy with TLS and an IP allowlist or SSO, on its own hostname.
-- **Internal network.** All services share an internal Docker network with no way out; only Grafana's port is published. Loki and Prometheus have no auth of their own, so do not publish them. Loki's delete API is off.
+- **Internal network.** All services share an internal Docker network with no way out; only Grafana's port is published, and Grafana's own network is used only to send notifications. It does not download plugins. Loki and Prometheus have no auth of their own, so do not publish them. Loki's delete API is off.
 - **Two Alloys.** `alloy` parses the logs: it runs as a non-root user, has no secrets and sees only the web logs, `/var/log` and the GeoIP files. `alloy-metrics` needs root and the host's `/`, `/proc`, `/sys` and cgroups read-only for host and container metrics; it reads no logs and listens on no port.
 - **No Docker socket for Alloy.** Container metrics come from the cgroup tree; only the names come from [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy), which allows only GET requests for the container and network lists. A container's details include its environment, so only `alloy-metrics` can reach the proxy.
+- **Secrets.** `.env` is created with mode 600. Notification tokens are passed to Grafana and curl through the environment and stdin, not in files or on command lines.
 - **GeoIP downloads** are https only and used only if they look like a whole MaxMind DB.
+
+Report a vulnerability as described in [SECURITY.md](SECURITY.md).
 
 ## Privacy
 
@@ -102,7 +151,9 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 
 ## Limits
 
-- No alerting yet, and one server per stack.
+- One server per stack, no blocking of its own.
+- Traefik's access log is not supported yet.
+- SSH lines in the classic syslog format (`Dec  6 18:16:12`) have no time zone and are read as UTC.
 - IP geolocation is approximate.
 
 ## Development
