@@ -192,7 +192,14 @@ traffic={"uid":"trafficmap-traffic","title":"Traffic","tags":["trafficmap"],"tim
 # ----------------------------------------------------------------- Server --
 
 PDS = {"type": "prometheus", "uid": "prometheus"}
-SVC = 'name'
+# cAdvisor labels container series with container_id only; the names come
+# from up{job="docker_names"} (see config/alloy/metrics.alloy).
+NAMES = 'max by (container_id, container_name) (up{job="docker_names"}) * 0 + 1'
+
+
+def by_name(expr):
+    return 'sum by (container_name) (sum by (container_id) (%s) * on (container_id) group_left (container_name) (%s))' % (expr, NAMES)
+
 spanels = []
 pid = [0]
 
@@ -267,8 +274,8 @@ ts("Disk and network", [t('sum(rate(node_disk_read_bytes_total[$__rate_interval]
                         t('sum(rate(node_network_transmit_bytes_total{%s}[$__rate_interval]))' % NET, "net out", "D")], 8, unit="Bps", minv=0)
 
 row("Containers (Docker)")
-ts("CPU by container (cores)", [t('sum by (%s) (rate(container_cpu_usage_seconds_total{%s!=""}[$__rate_interval]))' % (SVC, SVC), "{{%s}}" % SVC)], 12, minv=0)
-ts("Memory by container", [t('sum by (%s) (container_memory_working_set_bytes{%s!=""})' % (SVC, SVC), "{{%s}}" % SVC)], 12, unit="bytes", minv=0)
+ts("CPU by container (cores)", [t(by_name('rate(container_cpu_usage_seconds_total[$__rate_interval])'), "{{container_name}}")], 12, minv=0)
+ts("Memory by container", [t(by_name('container_memory_working_set_bytes'), "{{container_name}}")], 12, unit="bytes", minv=0)
 
 # lay out left to right, wrapping at 24 columns
 x = y = rowh = 0

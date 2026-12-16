@@ -75,8 +75,8 @@ The stack reads data that attackers write (request lines, user agents, SSH user 
 
 - **Grafana is not on the internet.** It listens on `127.0.0.1:3000`; use an SSH tunnel. It refuses to start without `GRAFANA_ADMIN_PASSWORD` (Grafana would otherwise fall back to `admin`/`admin`). If you publish it anyway, put it behind your own reverse proxy with TLS and an IP allowlist or SSO, on its own hostname.
 - **Internal network.** All services share an internal Docker network with no way out; only Grafana's port is published. Loki and Prometheus have no auth of their own, so do not publish them. Loki's delete API is off.
-- **Two Alloys.** `alloy` parses the logs: it runs as a non-root user, has no secrets and sees only the web logs, `/var/log` and the GeoIP files. `alloy-metrics` needs root and the host's `/`, `/proc`, `/sys` and `/var/lib/docker` read-only for host and container metrics; it reads no logs and listens on no port.
-- **No Docker socket for Alloy.** Container names come from [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy), which allows only GET requests for containers and engine info. A container's details include its environment, so only `alloy-metrics` can reach it.
+- **Two Alloys.** `alloy` parses the logs: it runs as a non-root user, has no secrets and sees only the web logs, `/var/log` and the GeoIP files. `alloy-metrics` needs root and the host's `/`, `/proc`, `/sys` and cgroups read-only for host and container metrics; it reads no logs and listens on no port.
+- **No Docker socket for Alloy.** Container metrics come from the cgroup tree; only the names come from [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy), which allows only GET requests for the container and network lists. A container's details include its environment, so only `alloy-metrics` can reach the proxy.
 - **GeoIP downloads** are https only and used only if they look like a whole MaxMind DB.
 
 ## Privacy
@@ -94,7 +94,6 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 
 ## Limits
 
-- Container metrics are empty when Docker uses the containerd image store (`docker info` shows `driver-type: io.containerd.snapshotter.v1`): cAdvisor cannot read those containers yet.
 - No alerting yet, and one server per stack.
 - IP geolocation is approximate.
 

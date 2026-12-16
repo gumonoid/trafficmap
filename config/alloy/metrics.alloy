@@ -16,16 +16,59 @@ prometheus.exporter.unix "host" {
 	}
 }
 
-// Containers: CPU and memory per compose service (other containers show by
-// name). Names come from a read-only Docker API proxy. cAdvisor cannot read
-// containers when Docker uses the containerd image store (`docker info`:
-// driver-type io.containerd.snapshotter.v1); the Containers row is then empty.
+// Containers: CPU and memory per Docker container, read from the cgroup
+// tree. cAdvisor's own Docker support needs /var/lib/docker and fails with
+// Docker's containerd image store (the default for fresh installs of
+// Docker 29), so it is not used: containers are found by their cgroup path
+// and named by container_names below.
 prometheus.exporter.cadvisor "containers" {
-	docker_host                  = "tcp://docker-proxy:2375"
-	docker_only                  = true
-	store_container_labels       = false
-	allowlisted_container_labels = ["com.docker.compose.service", "com.docker.compose.project"]
-	storage_duration             = "2m"
+	docker_host            = "tcp://127.0.0.1:1"
+	docker_only            = false
+	store_container_labels = false
+	storage_duration       = "2m"
+}
+
+// One series per container, up{job="docker_names", container_id,
+// container_name}, from the Docker API (read-only proxy). The dashboard joins
+// it with the cgroup metrics by container_id. The target address is a
+// closed port on purpose: only the series' labels matter.
+discovery.docker "containers" {
+	host             = "tcp://docker-proxy:2375"
+	refresh_interval = "30s"
+}
+
+discovery.relabel "container_names" {
+	targets = discovery.docker.containers.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_id"]
+		regex         = "([0-9a-f]{12}).*"
+		target_label  = "container_id"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/?(.*)"
+		target_label  = "container_name"
+	}
+
+	rule {
+		target_label = "__address__"
+		replacement  = "127.0.0.1:1"
+	}
+
+	rule {
+		source_labels = ["container_id"]
+		target_label  = "instance"
+	}
+}
+
+prometheus.scrape "container_names" {
+	targets         = discovery.relabel.container_names.output
+	job_name        = "docker_names"
+	scrape_interval = "60s"
+	scrape_timeout  = "1s"
+	forward_to      = [prometheus.remote_write.local.receiver]
 }
 
 prometheus.scrape "local" {
@@ -34,7 +77,29 @@ prometheus.scrape "local" {
 		prometheus.exporter.cadvisor.containers.targets,
 	)
 	scrape_interval = "30s"
-	forward_to      = [prometheus.remote_write.local.receiver]
+	forward_to      = [prometheus.relabel.containers.receiver]
+}
+
+// Keep the container series of Docker containers only, labelled with the
+// short container ID from the cgroup path (cgroupfs: /docker/<id>; systemd:
+// /system.slice/docker-<id>.scope).
+prometheus.relabel "containers" {
+	rule {
+		source_labels = ["__name__", "id"]
+		separator     = ";"
+		regex         = "container_[^;]*;/(?:system\\.slice/docker-|docker/)([0-9a-f]{12})[0-9a-f]*(?:\\.scope)?"
+		target_label  = "container_id"
+		replacement   = "$1"
+	}
+
+	rule {
+		source_labels = ["__name__", "container_id"]
+		separator     = ";"
+		regex         = "container_.*;"
+		action        = "drop"
+	}
+
+	forward_to = [prometheus.remote_write.local.receiver]
 }
 
 prometheus.remote_write "local" {

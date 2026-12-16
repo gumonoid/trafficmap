@@ -50,14 +50,14 @@ services:
     restart: unless-stopped
 
   # The Docker socket gives root on the host, so no Alloy gets it. This proxy
-  # answers only GET requests for the engine info and the containers (names
+  # answers only GET requests for the container and network lists (names
   # for the container metrics). A container's details include its env, so
   # only alloy-metrics, on the internal network, can ask it.
   docker-proxy:
     image: tecnativa/docker-socket-proxy:v0.4.1
     environment:
       CONTAINERS: 1
-      INFO: 1
+      NETWORKS: 1
       POST: 0
       DISABLE_IPV6: 1
     networks: [trafficmap]
@@ -120,7 +120,6 @@ services:
       - /sys:/host/sys:ro
       - /:/host/root:ro,rslave
       - /sys/fs/cgroup:/sys/fs/cgroup:ro
-      - /var/lib/docker:/var/lib/docker:ro
       - alloy-metrics-data:/var/lib/alloy/data
     mem_limit: 256m
     restart: unless-stopped
