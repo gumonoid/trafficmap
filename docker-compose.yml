@@ -150,12 +150,21 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       # Do not download the bundled app plugins from grafana.com on start.
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      # Notification channels (state/alerting/notify.yaml, written by
+      # trafficmap.sh from .env, refers to these instead of holding them).
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
     networks: [trafficmap, grafana-port]
     ports:
       - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      # Alert rules and notification channels, from `trafficmap.sh up`.
+      - ./state/alerting:/etc/grafana/provisioning/alerting:ro
       - grafana-data:/var/lib/grafana
     mem_limit: ${GRAFANA_MEMORY:-512m}
     restart: unless-stopped

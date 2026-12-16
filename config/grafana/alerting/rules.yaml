@@ -1,0 +1,161 @@
+# Alert rules. trafficmap.sh copies this file next to the notification
+# channels it builds from .env (state/alerting/).
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: security
+    folder: trafficmap
+    interval: 1m
+    rules:
+      - uid: tm-exposed
+        title: Exposed file served
+        condition: C
+        for: 0m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: "Exposed file: {{ $labels.uri }} was served to a visitor. Remove it from the web root and rotate any secret it held."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum by (uri) (count_over_time({job="web", category="exposed"} | json uri="request.uri" [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      - uid: tm-ssh-login
+        title: SSH login
+        condition: C
+        for: 0m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: info
+        annotations:
+          summary: "SSH login from {{ $labels.ip }} ({{ $labels.country }}). If it was not you, act now."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum by (ip, country) (count_over_time({job="ssh", category="ssh_login"} [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+  - orgId: 1
+    name: health
+    folder: trafficmap
+    interval: 1m
+    rules:
+      - uid: tm-5xx
+        title: Many server errors
+        condition: D
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of requests failed with 5xx in the last 10 minutes ({{ $values.A.Value }} of {{ $values.B.Value }})."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({job="web", category=~"visit|bot"} | json status="status" | status >= 500 [10m])) or vector(0)'
+          - refId: B
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: loki
+            model:
+              refId: B
+              queryType: instant
+              expr: 'sum(count_over_time({job="web", category=~"visit|bot"} [10m])) or vector(0)'
+          - refId: D
+            datasourceUid: __expr__
+            model:
+              refId: D
+              type: math
+              expression: "$A >= 10 && $A / ($B + 1) > 0.05"
+
+      - uid: tm-disk
+        title: Disk almost full
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk / is {{ printf \"%.0f\" $values.B.Value }}% full."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: '100 * (1 - max(node_filesystem_avail_bytes{mountpoint="/"}) / max(node_filesystem_size_bytes{mountpoint="/"}))'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [90]}}]
+
+      - uid: tm-memory
+        title: Memory almost full
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory is {{ printf \"%.0f\" $values.B.Value }}% used."
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: '100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [90]}}]

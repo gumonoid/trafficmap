@@ -73,6 +73,65 @@ catch_up() {
   echo ' still reading; older events appear within the hour'
 }
 
+# shellcheck disable=SC2016 # $VAR is for Grafana to expand, not the shell
+write_alerting() {
+  # Grafana's alert rules plus the notification channels set in .env. The
+  # file names only the channels; their secrets stay in Grafana's env.
+  local dir=state/alerting f=state/alerting/notify.yaml n=0
+  mkdir -p "$dir"
+  cp config/grafana/alerting/rules.yaml "$dir/rules.yaml"
+  {
+    echo 'apiVersion: 1'
+    echo 'templates:'
+    echo '  - orgId: 1'
+    echo '    name: trafficmap'
+    echo '    template: |'
+    echo '      {{ define "tm.text" }}{{ range .Alerts.Firing }}🔴 {{ .Annotations.summary }}'
+    echo '      {{ end }}{{ range .Alerts.Resolved }}✅ Resolved: {{ .Annotations.summary }}'
+    echo '      {{ end }}{{ end }}'
+    echo '      {{ define "tm.title" }}trafficmap: {{ .CommonLabels.alertname }}{{ end }}'
+  } >"$f.tmp"
+  {
+    echo 'contactPoints:'
+    echo '  - orgId: 1'
+    echo '    name: trafficmap'
+    echo '    receivers:'
+    if [ -n "$(env_value TELEGRAM_BOT_TOKEN)" ] && [ -n "$(env_value TELEGRAM_CHAT_ID)" ]; then
+      n=$((n + 1))
+      # The chat ID is not a secret, and Grafana would turn an expanded
+      # number into a number, which its Telegram settings refuse.
+      printf '      - uid: tm-telegram\n        type: telegram\n        settings:\n          bottoken: "$TELEGRAM_BOT_TOKEN"\n          chatid: "%s"\n          message: %s\n' "$(env_value TELEGRAM_CHAT_ID | tr -cd '0-9@_a-zA-Z-')" "'{{ template \"tm.text\" . }}'"
+    fi
+    if [ -n "$(env_value DISCORD_WEBHOOK_URL)" ]; then
+      n=$((n + 1))
+      printf '      - uid: tm-discord\n        type: discord\n        settings:\n          url: "$DISCORD_WEBHOOK_URL"\n          title: %s\n          message: %s\n' "'{{ template \"tm.title\" . }}'" "'{{ template \"tm.text\" . }}'"
+    fi
+    if [ -n "$(env_value SLACK_WEBHOOK_URL)" ]; then
+      n=$((n + 1))
+      printf '      - uid: tm-slack\n        type: slack\n        settings:\n          url: "$SLACK_WEBHOOK_URL"\n          title: %s\n          text: %s\n' "'{{ template \"tm.title\" . }}'" "'{{ template \"tm.text\" . }}'"
+    fi
+    if [ -n "$(env_value NOTIFY_WEBHOOK_URL)" ]; then
+      n=$((n + 1))
+      printf '      - uid: tm-webhook\n        type: webhook\n        settings:\n          url: "$NOTIFY_WEBHOOK_URL"\n'
+    fi
+    echo 'policies:'
+    echo '  - orgId: 1'
+    echo '    receiver: trafficmap'
+    echo '    group_by: [alertname]'
+    echo '    group_wait: 30s'
+    echo '    group_interval: 5m'
+    echo '    repeat_interval: 12h'
+  } >"$f.channels"
+  if [ "$n" -gt 0 ]; then
+    cat "$f.channels" >>"$f.tmp"
+    echo "alerts: $n notification channel(s)"
+  else
+    echo 'alerts: no channel set in .env; alerts show in Grafana only'
+  fi
+  rm -f "$f.channels"
+  mv -f "$f.tmp" "$f"
+}
+
 readable_by_group() {
   # True when $1 is world-readable, or group-readable by gid $2.
   local mode gid
@@ -114,7 +173,10 @@ case "${1:-status}" in
     if [ ! -s geoip/dbip-city-lite.mmdb ] || [ ! -s geoip/dbip-asn-lite.mmdb ]; then
       geoip
     fi
+    write_alerting
     dc up -d
+    # Grafana reads the alerting files on start only.
+    dc restart grafana >/dev/null
     catch_up
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
     port=$(env_value GRAFANA_PORT); port=${port:-3000}
