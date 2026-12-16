@@ -585,7 +585,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"exposed\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"visit\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "B",
@@ -595,7 +595,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"crowdsec_ban\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"bot\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "C",
@@ -605,7 +605,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"visit\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_silent\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "D",
@@ -615,7 +615,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"bot\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_garbage\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "E",
@@ -645,7 +645,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"command\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_bruteforce\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "H",
@@ -655,7 +655,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"download_link\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_login\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "I",
@@ -665,7 +665,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_login\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_banned\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "J",
@@ -675,7 +675,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_bruteforce\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"crowdsec_ban\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "K",
@@ -685,7 +685,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_silent\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"command\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "L",
@@ -695,7 +695,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_garbage\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"download_link\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         },
         {
           "refId": "M",
@@ -705,7 +705,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_banned\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"exposed\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range]))"
         }
       ],
       "transformations": [
@@ -764,6 +764,7 @@
         "basemap": {
           "type": "geojson",
           "name": "Countries",
+          "tooltip": false,
           "config": {
             "src": "public/maps/countries.geojson",
             "rules": [],
@@ -795,77 +796,11 @@
           },
           {
             "type": "markers",
-            "name": "exposed",
-            "tooltip": true,
-            "filterData": {
-              "id": "byRefId",
-              "options": "A"
-            },
-            "location": {
-              "mode": "coords",
-              "latitude": "lat",
-              "longitude": "lon"
-            },
-            "config": {
-              "showLegend": false,
-              "style": {
-                "size": {
-                  "field": "requests",
-                  "min": 5,
-                  "max": 20,
-                  "fixed": 6
-                },
-                "color": {
-                  "fixed": "#ffffff"
-                },
-                "opacity": 0.9,
-                "symbol": {
-                  "mode": "fixed",
-                  "fixed": "img/icons/marker/square.svg"
-                }
-              }
-            }
-          },
-          {
-            "type": "markers",
-            "name": "crowdsec_ban",
-            "tooltip": true,
-            "filterData": {
-              "id": "byRefId",
-              "options": "B"
-            },
-            "location": {
-              "mode": "coords",
-              "latitude": "lat",
-              "longitude": "lon"
-            },
-            "config": {
-              "showLegend": false,
-              "style": {
-                "size": {
-                  "field": "requests",
-                  "min": 5,
-                  "max": 20,
-                  "fixed": 6
-                },
-                "color": {
-                  "fixed": "#8e1b1b"
-                },
-                "opacity": 0.9,
-                "symbol": {
-                  "mode": "fixed",
-                  "fixed": "img/icons/marker/square.svg"
-                }
-              }
-            }
-          },
-          {
-            "type": "markers",
             "name": "visit",
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "C"
+              "options": "A"
             },
             "location": {
               "mode": "coords",
@@ -898,7 +833,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "D"
+              "options": "B"
             },
             "location": {
               "mode": "coords",
@@ -916,6 +851,72 @@
                 },
                 "color": {
                   "fixed": "#8a8f98"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "ssh_silent",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "C"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#5c6370"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "ssh_garbage",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "D"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#a98bf2"
                 },
                 "opacity": 0.9,
                 "symbol": {
@@ -993,11 +994,143 @@
           },
           {
             "type": "markers",
-            "name": "command",
+            "name": "ssh_bruteforce",
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
               "options": "G"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#ff7a1a"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "ssh_login",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "H"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#4caf50"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "ssh_banned",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "I"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#b71c1c"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "crowdsec_ban",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "J"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "requests",
+                  "min": 5,
+                  "max": 20,
+                  "fixed": 6
+                },
+                "color": {
+                  "fixed": "#8e1b1b"
+                },
+                "opacity": 0.9,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/square.svg"
+                }
+              }
+            }
+          },
+          {
+            "type": "markers",
+            "name": "command",
+            "tooltip": true,
+            "filterData": {
+              "id": "byRefId",
+              "options": "K"
             },
             "location": {
               "mode": "coords",
@@ -1030,7 +1163,7 @@
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
-              "options": "H"
+              "options": "L"
             },
             "location": {
               "mode": "coords",
@@ -1059,139 +1192,7 @@
           },
           {
             "type": "markers",
-            "name": "ssh_login",
-            "tooltip": true,
-            "filterData": {
-              "id": "byRefId",
-              "options": "I"
-            },
-            "location": {
-              "mode": "coords",
-              "latitude": "lat",
-              "longitude": "lon"
-            },
-            "config": {
-              "showLegend": false,
-              "style": {
-                "size": {
-                  "field": "requests",
-                  "min": 5,
-                  "max": 20,
-                  "fixed": 6
-                },
-                "color": {
-                  "fixed": "#4caf50"
-                },
-                "opacity": 0.9,
-                "symbol": {
-                  "mode": "fixed",
-                  "fixed": "img/icons/marker/square.svg"
-                }
-              }
-            }
-          },
-          {
-            "type": "markers",
-            "name": "ssh_bruteforce",
-            "tooltip": true,
-            "filterData": {
-              "id": "byRefId",
-              "options": "J"
-            },
-            "location": {
-              "mode": "coords",
-              "latitude": "lat",
-              "longitude": "lon"
-            },
-            "config": {
-              "showLegend": false,
-              "style": {
-                "size": {
-                  "field": "requests",
-                  "min": 5,
-                  "max": 20,
-                  "fixed": 6
-                },
-                "color": {
-                  "fixed": "#ff7a1a"
-                },
-                "opacity": 0.9,
-                "symbol": {
-                  "mode": "fixed",
-                  "fixed": "img/icons/marker/square.svg"
-                }
-              }
-            }
-          },
-          {
-            "type": "markers",
-            "name": "ssh_silent",
-            "tooltip": true,
-            "filterData": {
-              "id": "byRefId",
-              "options": "K"
-            },
-            "location": {
-              "mode": "coords",
-              "latitude": "lat",
-              "longitude": "lon"
-            },
-            "config": {
-              "showLegend": false,
-              "style": {
-                "size": {
-                  "field": "requests",
-                  "min": 5,
-                  "max": 20,
-                  "fixed": 6
-                },
-                "color": {
-                  "fixed": "#5c6370"
-                },
-                "opacity": 0.9,
-                "symbol": {
-                  "mode": "fixed",
-                  "fixed": "img/icons/marker/square.svg"
-                }
-              }
-            }
-          },
-          {
-            "type": "markers",
-            "name": "ssh_garbage",
-            "tooltip": true,
-            "filterData": {
-              "id": "byRefId",
-              "options": "L"
-            },
-            "location": {
-              "mode": "coords",
-              "latitude": "lat",
-              "longitude": "lon"
-            },
-            "config": {
-              "showLegend": false,
-              "style": {
-                "size": {
-                  "field": "requests",
-                  "min": 5,
-                  "max": 20,
-                  "fixed": 6
-                },
-                "color": {
-                  "fixed": "#a98bf2"
-                },
-                "opacity": 0.9,
-                "symbol": {
-                  "mode": "fixed",
-                  "fixed": "img/icons/marker/square.svg"
-                }
-              }
-            }
-          },
-          {
-            "type": "markers",
-            "name": "ssh_banned",
+            "name": "exposed",
             "tooltip": true,
             "filterData": {
               "id": "byRefId",
@@ -1212,7 +1213,7 @@
                   "fixed": 6
                 },
                 "color": {
-                  "fixed": "#b71c1c"
+                  "fixed": "#ffffff"
                 },
                 "opacity": 0.9,
                 "symbol": {

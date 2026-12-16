@@ -27,7 +27,13 @@ cat_mappings=[{"type":"value","options":{c:{"color":col,"index":i} for i,(c,col)
 panels=[]
 refs=[chr(ord("A")+i) for i in range(len(COLORS))]
 geo_targets=[]; geo_layers=[]
-for ref,(c,col) in zip(refs,COLORS.items()):
+# Markers at the same place overlap: draw the most serious category last,
+# so it is the one on top. Hovering a point lists every category there.
+DRAW_ORDER=["visit","bot","ssh_silent","ssh_garbage","web_probe","proxy","ssh_bruteforce",
+            "ssh_login","ssh_banned","crowdsec_ban","command","download_link","exposed"]
+assert sorted(DRAW_ORDER)==sorted(COLORS)
+for ref,c in zip(refs,DRAW_ORDER):
+  col=COLORS[c]
   geo_targets.append({"refId":ref,"datasource":DS,"queryType":"instant","editorMode":"code",
     "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range]))' % c})
   geo_layers.append({"type":"markers","name":c,"tooltip":True,"filterData":{"id":"byRefId","options":ref},
@@ -51,7 +57,7 @@ panels.append({
    "view":{"id":"coords","lat":30,"lon":10,"zoom":1.8,"allLayers":True},
    "controls":{"showZoom":True,"mouseWheelZoom":True,"showAttribution":True,"showScale":False,"showMeasure":False},
    "tooltip":{"mode":"details"},
-   "basemap":{"type":"geojson","name":"Countries","config":{
+   "basemap":{"type":"geojson","name":"Countries","tooltip":False,"config":{
       "src":"public/maps/countries.geojson","rules":[],
       "style":{"color":{"fixed":"#1d3a2a"},"opacity":0.9,"lineWidth":0}}},
    # Dashed country outlines (config/grafana/maps, from tools/borders.py).
