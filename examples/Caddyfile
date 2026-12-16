@@ -1,0 +1,22 @@
+# Add a log block like this to each site you want on the map. Caddy writes
+# JSON by default; the filter keeps secrets and forwarding headers out of the
+# file. Mode 0644 lets the non-root log reader open it.
+example.com {
+	log {
+		output file /var/log/caddy/access.log {
+			mode 0644
+			roll_size 50MiB
+			roll_keep 5
+			roll_keep_for 72h
+		}
+		format filter {
+			wrap json
+			request>headers>X-Forwarded-For delete
+			request>headers>X-Real-Ip delete
+			request>headers>Forwarded delete
+			resp_headers delete
+		}
+	}
+
+	reverse_proxy localhost:8080
+}
