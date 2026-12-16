@@ -106,6 +106,9 @@ services:
     depends_on:
       - prometheus
       - docker-proxy
+    # A fixed name keeps the instance label the same when the container is
+    # recreated, so host totals are not counted twice for a few minutes.
+    hostname: trafficmap-host
     # The container metrics read the host's cgroup tree.
     cgroup: host
     command:
