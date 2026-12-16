@@ -1,0 +1,326 @@
+// trafficmap: log pipeline. Reads the web server's JSON access log, the
+// sshd lines of /var/log/auth.log and the fail2ban log, adds place and
+// network from DB-IP Lite, sorts every event into a category and pushes it
+// to Loki. Nothing leaves the server.
+//
+// This Alloy parses what the internet sends (request lines, user agents, SSH
+// user names). It runs as a non-root user, holds no secrets and sees only the
+// logs and the GeoIP files.
+//
+// Web log format: Caddy's JSON access log, or Nginx with the log_format in
+// examples/nginx.conf (same field names).
+//
+// Loki labels (few values each): job, category, country.
+// Structured metadata (many values, filterable in LogQL): ip, city,
+// country_name, lat, lon, asn, org, route. For visit and bot the ip is only
+// the network (1.2.3.0, 2001:db8:1::); attacks and SSH keep the full address.
+//
+// Categories:
+//   visit          a normal request to the site
+//   bot            a crawler, scanner or script by its user agent
+//   web_probe      a path that only exists on other software (.env, wp-login…)
+//   proxy          CONNECT or an absolute URL: someone wants an open proxy
+//   command        shell commands in the request
+//   download_link  a URL of a script or binary in the request
+//   ssh_login      a successful SSH login
+//   ssh_bruteforce a failed or invalid SSH login
+//   ssh_silent     opened an SSH connection and closed it without logging in
+//   ssh_garbage    sent bytes that are not SSH
+//   ssh_banned     fail2ban banned the address
+
+// ------------------------------------------------------------------ web ----
+
+// WEB_LOG_FILES (compose) names the files in WEB_LOG_DIR, as a glob, for
+// example "access.log" or "{site1,site2}.log". Name the live files only:
+// rolled copies (access-2026-01-01T00-00-00.000.log, access.log.1) would be
+// read again from the start.
+local.file_match "web" {
+	path_targets = [{"__path__" = "/logs/web/" + sys.env("WEB_LOG_FILES"), "job" = "web"}]
+}
+
+loki.source.file "web" {
+	targets       = local.file_match.web.targets
+	forward_to    = [loki.process.web.receiver]
+	tail_from_end = true
+}
+
+loki.process "web" {
+	stage.json {
+		expressions = {
+			ip     = "request.client_ip",
+			method = "request.method",
+			uri    = "request.uri",
+			ua     = "request.headers.\"User-Agent\"[0]",
+			ts     = "ts",
+		}
+	}
+
+	stage.timestamp {
+		source = "ts"
+		format = "Unix"
+	}
+
+	// Each regex sets its m_* key only when it matches; the template below
+	// picks the first category that matched, most dangerous first.
+	stage.regex {
+		source     = "uri"
+		expression = "(?i)(?P<m_dl>(?:https?|ftp|tftp)(?::|%3a)(?:/|%2f){2}\\S*?\\.(?:sh|pl|py|bin|elf|exe|arm\\d*|mips|mpsl|x86|i686|m68k|ppc|spc)(?:[^a-z0-9]|$))"
+	}
+
+	stage.regex {
+		source     = "uri"
+		expression = "(?i)(?P<m_cmd>(?:[;|&`]|%3b|%7c|%26|%60|\\$\\(|%24%28|\\$\\{|%24%7b)(?:\\s|\\+|%20)*(?:wget|curl|sh|bash|chmod|nc|busybox|tftp|cd|rm|echo|jndi:)|/bin/(?:ba)?sh)"
+	}
+
+	stage.regex {
+		source     = "method"
+		expression = "^(?P<m_proxy>CONNECT)$"
+	}
+
+	stage.regex {
+		source     = "uri"
+		expression = "^(?P<m_proxy>(?i:https?://))"
+	}
+
+	stage.regex {
+		source     = "uri"
+		expression = "(?i)(?P<m_probe>/\\.(?:env|git|svn|hg|aws|ssh|ds_store|htaccess|htpasswd|vscode)|wp-(?:login|admin|includes|content|config)|xmlrpc|phpmyadmin|/pma/|\\.php\\b|\\.aspx?\\b|\\.jsp\\b|cgi-bin|/actuator|/vendor/|/boaform|/hnap1|\\.cgi\\b|/manager/html|/solr/|/telescope|/owa/|/autodiscover|/\\.well-known/security\\.txt\\.php|\\.\\./|%2e%2e|/etc/passwd|\\.(?:sql|bak|old|swp)(?:$|\\?)|^/admin|/config\\.(?:json|js|yml|yaml|php)|/server-status|/druid/)"
+	}
+
+	stage.regex {
+		source     = "ua"
+		expression = "(?i)(?P<m_bot>bot\\b|bot/|crawl|spider|slurp|facebookexternalhit|preview|zgrab|masscan|censys|nmap|nuclei|curl/|wget/|python-requests|python-urllib|aiohttp|go-http-client|okhttp|java/|libwww|httpclient|scanner)"
+	}
+
+	stage.template {
+		source   = "category"
+		template = "{{ if not .ip }}none{{ else if .m_dl }}download_link{{ else if .m_cmd }}command{{ else if .m_proxy }}proxy{{ else if .m_probe }}web_probe{{ else if .m_bot }}bot{{ else }}visit{{ end }}"
+	}
+
+	// A line that is not the expected JSON (for example Nginx's default
+	// combined log in the same file) has no address: drop it.
+	stage.drop {
+		source     = "category"
+		expression = "^none$"
+	}
+
+	// Endpoint for the performance panels: the path without the query, with
+	// IDs folded so each route is one value (numbers, UUIDs, long hex and
+	// long tokens). Attacks share one value so their random paths do not
+	// flood the list. Add your own rules here.
+	stage.template {
+		source   = "route"
+		template = `{{ if or (eq .category "visit") (eq .category "bot") }}{{ $p := regexReplaceAll "[?#].*$" .uri "" }}{{ $p = regexReplaceAll "/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/|$)" $p "/{id}${1}" }}{{ $p = regexReplaceAll "/[0-9]+(/|$)" $p "/{id}${1}" }}{{ $p = regexReplaceAll "/[0-9a-fA-F]{16,}(/|$)" $p "/{id}${1}" }}{{ $p = regexReplaceAll "/[A-Za-z0-9_-]{24,}(/|$)" $p "/{token}${1}" }}{{ $p = regexReplaceAll "^/_next/.*$" $p "/_next/*" }}{{ $p }}{{ else }}(attack){{ end }}`
+	}
+
+	stage.static_labels {
+		values = {job = "web"}
+	}
+
+	// The extracted values do not travel to the next loki.process: hand ip
+	// and category over as labels. "enrich" moves ip to structured metadata.
+	stage.labels {
+		values = {
+			category = "",
+			ip       = "",
+		}
+	}
+
+	stage.structured_metadata {
+		values = {
+			route = "",
+		}
+	}
+
+	// Ordinary visitors' query strings can hold what they typed; keep them
+	// only for the attack categories, where the query is the evidence. Their
+	// address is shortened in "enrich", after the place lookup.
+	stage.match {
+		selector = "{category=~\"visit|bot\"}"
+
+		stage.replace {
+			expression = "\"uri\":\"[^\"?]*\\?([^\"]*)\""
+			replace    = "redacted"
+		}
+	}
+
+	forward_to = [loki.process.enrich.receiver]
+}
+
+// ------------------------------------------------------------------ SSH ----
+
+local.file_match "sshd" {
+	path_targets = [{"__path__" = "/host/var/log/auth.log", "job" = "ssh"}]
+}
+
+loki.source.file "sshd" {
+	targets       = local.file_match.sshd.targets
+	forward_to    = [loki.process.ssh.receiver]
+	tail_from_end = true
+}
+
+loki.process "ssh" {
+	// auth.log line: "<time> <host> sshd[123]: <message>". OpenSSH 9.8+ logs
+	// from sshd-session. Other programs' lines get no message and are dropped.
+	stage.regex {
+		expression = "\\ssshd(?:-session)?\\[\\d+\\]: (?P<msg>.*)$"
+	}
+
+	stage.regex {
+		source     = "msg"
+		expression = "(?:from|by(?: invalid user \\S*| authenticating user \\S*)?) (?P<ip>[0-9a-fA-F.:]+) port \\d+"
+	}
+
+	stage.regex {
+		source     = "msg"
+		expression = "^(?P<m_ok>Accepted )"
+	}
+
+	stage.regex {
+		source     = "msg"
+		expression = "(?P<m_garbage>banner exchange: .*invalid format|Bad protocol version|Protocol major versions differ|kex_protocol_error)"
+	}
+
+	stage.regex {
+		source     = "msg"
+		expression = "(?P<m_fail>Invalid user |Failed (?:password|publickey|keyboard-interactive)|authenticating user |maximum authentication attempts|Too many authentication failures)"
+	}
+
+	stage.regex {
+		source     = "msg"
+		expression = "(?P<m_silent>^Connection (?:closed|reset) by [0-9a-fA-F.:]+ port \\d+ \\[preauth\\]|^Did not receive identification string|^Timeout before authentication)"
+	}
+
+	stage.template {
+		source   = "category"
+		template = "{{ if not .ip }}none{{ else if .m_ok }}ssh_login{{ else if .m_garbage }}ssh_garbage{{ else if .m_fail }}ssh_bruteforce{{ else if .m_silent }}ssh_silent{{ else }}none{{ end }}"
+	}
+
+	// One attempt writes several lines (Invalid user…, Connection closed…);
+	// keep only the line that says what happened.
+	stage.drop {
+		source     = "category"
+		expression = "^none$"
+	}
+
+	// The extracted values do not travel to the next loki.process: hand ip
+	// and category over as labels. "enrich" moves ip to structured metadata.
+	stage.labels {
+		values = {
+			category = "",
+			ip       = "",
+		}
+	}
+
+	forward_to = [loki.process.enrich.receiver]
+}
+
+// ------------------------------------------------------------- fail2ban ----
+
+local.file_match "fail2ban" {
+	path_targets = [{"__path__" = "/host/var/log/fail2ban.log", "job" = "fail2ban"}]
+}
+
+loki.source.file "fail2ban" {
+	targets       = local.file_match.fail2ban.targets
+	forward_to    = [loki.process.fail2ban.receiver]
+	tail_from_end = true
+}
+
+loki.process "fail2ban" {
+	stage.regex {
+		expression = "NOTICE\\s+\\[(?P<jail>[^\\]]+)\\]\\s+Ban\\s+(?P<ip>[0-9a-fA-F.:]+)"
+	}
+
+	stage.template {
+		source   = "category"
+		template = "{{ if .ip }}ssh_banned{{ else }}none{{ end }}"
+	}
+
+	stage.drop {
+		source     = "category"
+		expression = "^none$"
+	}
+
+	// The extracted values do not travel to the next loki.process: hand ip
+	// and category over as labels. "enrich" moves ip to structured metadata.
+	stage.labels {
+		values = {
+			category = "",
+			ip       = "",
+		}
+	}
+
+	forward_to = [loki.process.enrich.receiver]
+}
+
+// --------------------------------------------------- place and network -----
+
+// Every source sets the labels `ip` and `category`; labels are in the
+// extracted values here. The databases come from
+// `./trafficmap.sh geoip` (DB-IP Lite, CC BY 4.0, https://db-ip.com).
+loki.process "enrich" {
+	stage.geoip {
+		source  = "ip"
+		db      = "/geoip/dbip-city-lite.mmdb"
+		db_type = "city"
+	}
+
+	stage.geoip {
+		source  = "ip"
+		db      = "/geoip/dbip-asn-lite.mmdb"
+		db_type = "asn"
+	}
+
+	stage.labels {
+		values = {country = "geoip_country_code"}
+	}
+
+	// Ordinary visitors: once place and network are known, keep the address
+	// only to its network (/24 for IPv4, /48 or shorter for IPv6), in the
+	// metadata and in the stored line. Attacks and SSH keep the full address:
+	// there it is the evidence. A new key, not "ip": the ip label would
+	// still win in structured_metadata.
+	stage.template {
+		source   = "client"
+		template = `{{ $c := printf "%s" .category }}{{ if or (eq $c "visit") (eq $c "bot") }}{{ regexReplaceAll "^([0-9a-fA-F]+(?::[0-9a-fA-F]+){0,2}):[0-9a-fA-F:.]*$" (regexReplaceAll "^([0-9]+[.][0-9]+[.][0-9]+)[.][0-9]+$" .ip "${1}.0") "${1}::" }}{{ else }}{{ .ip }}{{ end }}`
+	}
+
+	stage.match {
+		selector = "{category=~\"visit|bot\"}"
+
+		stage.replace {
+			expression = `"(?:remote_ip|client_ip)":"([0-9]+[.][0-9]+[.][0-9]+[.][0-9]+)"`
+			replace    = `{{ regexReplaceAll "[.][0-9]+$" .Value ".0" }}`
+		}
+
+		stage.replace {
+			expression = `"(?:remote_ip|client_ip)":"([0-9a-fA-F]*:[0-9a-fA-F:.]*)"`
+			replace    = `{{ regexReplaceAll "^([0-9a-fA-F]+(?::[0-9a-fA-F]+){0,2}):[0-9a-fA-F:.]*$" .Value "${1}::" }}`
+		}
+	}
+
+	stage.structured_metadata {
+		values = {
+			ip           = "client",
+			city         = "geoip_city_name",
+			country_name = "geoip_country_name",
+			lat          = "geoip_location_latitude",
+			lon          = "geoip_location_longitude",
+			asn          = "geoip_autonomous_system_number",
+			org          = "geoip_autonomous_system_organization",
+		}
+	}
+
+	stage.label_drop {
+		values = ["ip"]
+	}
+
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
