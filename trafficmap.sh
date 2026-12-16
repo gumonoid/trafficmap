@@ -8,6 +8,8 @@
 #   geoip    download this month's DB-IP Lite files to ./geoip and restart
 #            the log Alloy (run monthly from cron)
 #   check    only the checks that `up` runs
+#   digest   a plain-words summary of the last 24 hours; with --send, also
+#            to the channels set in .env (run daily from cron)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -132,6 +134,92 @@ write_alerting() {
   mv -f "$f.tmp" "$f"
 }
 
+urlencode() {
+  local s=$1 i c out=''
+  for ((i = 0; i < ${#s}; i++)); do
+    c=${s:i:1}
+    case $c in
+      [a-zA-Z0-9.~_-]) out+=$c ;;
+      *) printf -v c '%%%02X' "'$c"; out+=$c ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
+query() {
+  # query loki|prometheus '<expr>': the JSON answer of an instant query.
+  local host=$1 port=3100 path=/loki/api/v1/query
+  [ "$host" = prometheus ] && { port=9090; path=/api/v1/query; }
+  docker run --rm --network trafficmap_trafficmap busybox:1.37 \
+    wget -qO- "http://$host:$port$path?query=$(urlencode "$2")" 2>/dev/null || true
+}
+
+scalar() {
+  # The number in a one-series answer, rounded; 0 when there is none.
+  local v
+  v=$(query "$@" | grep -o '"value":\[[^]]*\]' | head -n 1 | sed 's/.*,"\([^"]*\)"\]/\1/')
+  printf '%.0f' "${v:-0}" 2>/dev/null || printf 0
+}
+
+by_label() {
+  # "label value, label value" for a `sum by (label)` answer, biggest first.
+  local label=$1; shift
+  query "$@" | grep -o "\"$label\":\"[^\"]*\"[^}]*},\"value\":\[[^]]*\]" \
+    | sed "s/^\"$label\":\"\([^\"]*\)\".*,\"\([^\"]*\)\"\]$/\2 \1/" \
+    | sort -rn | head -n 5 | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, $1 }'
+}
+
+digest() {
+  local exposed attacks top ssh banned logins visits errors p95 disk mem
+  exposed=$(by_label uri loki 'sum by (uri) (count_over_time({job="web", category="exposed"} | json uri="request.uri" [24h]))')
+  attacks=$(scalar loki 'sum(count_over_time({job="web", category=~"web_probe|proxy|command|download_link"} [24h]))')
+  top=$(by_label country loki 'sum by (country) (count_over_time({job="web", category=~"web_probe|proxy|command|download_link"} [24h]))')
+  ssh=$(scalar loki 'sum(count_over_time({job="ssh", category=~"ssh_bruteforce|ssh_silent|ssh_garbage"} [24h]))')
+  banned=$(scalar loki 'sum(count_over_time({category=~"ssh_banned|crowdsec_ban"} [24h]))')
+  logins=$(by_label ip loki 'sum by (ip) (count_over_time({job="ssh", category="ssh_login"} [24h]))')
+  visits=$(scalar loki 'sum(count_over_time({job="web", category="visit"} [24h]))')
+  errors=$(scalar loki 'sum(count_over_time({job="web", category=~"visit|bot"} | json status="status" | status >= 500 [24h]))')
+  p95=$(query loki 'quantile_over_time(0.95, {job="web", category="visit"} | json duration="duration" | unwrap duration | __error__="" [24h])' \
+    | grep -o '"value":\[[^]]*\]' | head -n 1 | sed 's/.*,"\([^"]*\)"\]/\1/')
+  disk=$(scalar prometheus '100 * (1 - max(node_filesystem_avail_bytes{mountpoint="/"}) / max(node_filesystem_size_bytes{mountpoint="/"}))')
+  mem=$(scalar prometheus '100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))')
+  echo "trafficmap, $(hostname), last 24 hours"
+  if [ -n "$exposed" ]; then
+    echo "🔴 Exposed files: $exposed. Remove them from the web root and rotate any secret they held."
+  else
+    echo "✅ No exposed files."
+  fi
+  echo "Web attacks: $attacks${top:+ (most from $top)}"
+  echo "SSH: $ssh attempts, $banned banned${logins:+, logins from $logins}"
+  printf 'Visits: %s, 5xx: %s, p95 response %s s\n' "$visits" "$errors" "$(printf '%.2f' "${p95:-0}" 2>/dev/null || echo 0)"
+  echo "Server: disk $disk%, memory $mem%"
+}
+
+json_string() {
+  # The text on stdin as one JSON string.
+  sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' | awk 'BEGIN { ORS = "" } { if (NR > 1) print "\\n"; print }' | sed 's/^/"/; s/$/"/'
+}
+
+send_digest() {
+  # Each channel set in .env; secrets go to curl on stdin, not on its
+  # command line, so they do not show in the process list.
+  local text=$1 token chat url body
+  token=$(env_value TELEGRAM_BOT_TOKEN); chat=$(env_value TELEGRAM_CHAT_ID)
+  if [ -n "$token" ] && [ -n "$chat" ]; then
+    printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$token" \
+      | curl -fsS -K - --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" -o /dev/null \
+      && echo 'digest: sent to Telegram' || echo 'digest: could not send to Telegram' >&2
+  fi
+  body="{\"content\":$(json_string <<<"$text"),\"text\":$(json_string <<<"$text")}"
+  for var in DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL NOTIFY_WEBHOOK_URL; do
+    url=$(env_value "$var")
+    [ -n "$url" ] || continue
+    printf 'url = "%s"\n' "$url" \
+      | curl -fsS -K - -H 'Content-Type: application/json' --data-binary "$body" -o /dev/null \
+      && echo "digest: sent to ${var%_URL}" || echo "digest: could not send to ${var%_URL}" >&2
+  done
+}
+
 readable_by_group() {
   # True when $1 is world-readable, or group-readable by gid $2.
   local mode gid
@@ -186,6 +274,13 @@ case "${1:-status}" in
   check)
     check && echo 'check: ok'
     ;;
+  digest)
+    text=$(digest)
+    echo "$text"
+    if [ "${2:-}" = --send ]; then
+      send_digest "$text"
+    fi
+    ;;
   status)
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
     ;;
@@ -199,7 +294,7 @@ case "${1:-status}" in
     fi
     ;;
   *)
-    echo "Usage: $0 {up|status|stop|geoip|check}" >&2
+    echo "Usage: $0 {up|status|stop|geoip|check|digest [--send]}" >&2
     exit 2
     ;;
 esac
