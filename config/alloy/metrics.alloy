@@ -1,0 +1,44 @@
+// trafficmap: metrics for Prometheus (dashboard "Server"). This Alloy runs
+// as root with the host's /proc, /sys and / read-only, so it reads no logs
+// and takes no input from the internet; logs.alloy does that, in a separate
+// non-root container. It listens on no network port.
+
+// Host: CPU, memory, disk, network of the VM (the host's /proc, /sys and /
+// are mounted read-only).
+prometheus.exporter.unix "host" {
+	procfs_path = "/host/proc"
+	sysfs_path  = "/host/sys"
+	rootfs_path = "/host/root"
+
+	filesystem {
+		mount_points_exclude = "^/(dev|proc|run|sys|var/lib/docker/.+|snap/.+)($|/)"
+		fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tmpfs|tracefs)$"
+	}
+}
+
+// Containers: CPU and memory per compose service (other containers show by
+// name). Names come from a read-only Docker API proxy. cAdvisor cannot read
+// containers when Docker uses the containerd image store (`docker info`:
+// driver-type io.containerd.snapshotter.v1); the Containers row is then empty.
+prometheus.exporter.cadvisor "containers" {
+	docker_host                  = "tcp://docker-proxy:2375"
+	docker_only                  = true
+	store_container_labels       = false
+	allowlisted_container_labels = ["com.docker.compose.service", "com.docker.compose.project"]
+	storage_duration             = "2m"
+}
+
+prometheus.scrape "local" {
+	targets = array.concat(
+		prometheus.exporter.unix.host.targets,
+		prometheus.exporter.cadvisor.containers.targets,
+	)
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.local.receiver]
+}
+
+prometheus.remote_write "local" {
+	endpoint {
+		url = "http://prometheus:9090/api/v1/write"
+	}
+}
