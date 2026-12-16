@@ -31,7 +31,7 @@ services:
     volumes:
       - ./config/loki.yaml:/etc/loki/loki.yaml:ro
       - loki-data:/loki
-    mem_limit: 1g
+    mem_limit: ${LOKI_MEMORY:-1g}
     restart: unless-stopped
 
   prometheus:
@@ -46,7 +46,7 @@ services:
     volumes:
       - ./config/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
       - prometheus-data:/prometheus
-    mem_limit: 1g
+    mem_limit: ${PROMETHEUS_MEMORY:-1g}
     restart: unless-stopped
 
   # The Docker socket gives root on the host, so no Alloy gets it. This proxy
@@ -95,7 +95,7 @@ services:
       - /var/log:/host/var/log:ro
       - ./geoip:/geoip:ro
       - alloy-data:/var/lib/alloy/data
-    mem_limit: 384m
+    mem_limit: ${ALLOY_MEMORY:-384m}
     restart: unless-stopped
 
   # Metrics: CPU, memory, disk, network, containers. Root with the host
@@ -124,7 +124,7 @@ services:
       - /:/host/root:ro,rslave
       - /sys/fs/cgroup:/sys/fs/cgroup:ro
       - alloy-metrics-data:/var/lib/alloy/data
-    mem_limit: 256m
+    mem_limit: ${ALLOY_METRICS_MEMORY:-256m}
     restart: unless-stopped
 
   grafana:
@@ -155,7 +155,7 @@ services:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
-    mem_limit: 512m
+    mem_limit: ${GRAFANA_MEMORY:-512m}
     restart: unless-stopped
 
 networks:
