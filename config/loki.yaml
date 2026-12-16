@@ -1,0 +1,54 @@
+# Single-process Loki. Data stays on the loki-data volume: ordinary visits and
+# bots 7 days, attacks and SSH 30 days. Change the periods below if you need
+# others, and say so in your privacy policy.
+# No auth: only Alloy and Grafana can reach it (the "trafficmap" network).
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2025-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 720h
+  retention_stream:
+    - selector: '{category=~"visit|bot"}'
+      priority: 1
+      period: 168h
+  # Nothing may delete log lines through the API; only retention does.
+  deletion_mode: disabled
+  allow_structured_metadata: true
+  # Alloy may send a backlog after a restart.
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+  max_query_series: 5000
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false

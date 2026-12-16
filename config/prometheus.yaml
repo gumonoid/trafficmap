@@ -1,0 +1,4 @@
+# Prometheus scrapes nothing itself: alloy-metrics pushes the host and
+# container metrics with remote write. Retention is set in docker-compose.yml.
+global:
+  evaluation_interval: 1m
