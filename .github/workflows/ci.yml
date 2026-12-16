@@ -7,6 +7,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Pull images
+        # Docker Hub limits anonymous pulls from shared runners; try Google's
+        # Docker Hub mirror first, then Docker Hub a few times.
+        run: |
+          pull() {
+            for i in 1 2 3; do
+              for ref in "mirror.gcr.io/$1" "docker.io/$1"; do
+                if docker pull -q "$ref" >/dev/null 2>&1; then
+                  [ "$ref" = "docker.io/$1" ] || docker tag "$ref" "$1"
+                  echo "$1 from $ref"; return 0
+                fi
+              done
+              sleep $((i * 20))
+            done
+            echo "could not pull $1" >&2; return 1
+          }
+          for img in grafana/alloy:v1.12.0 caddy:2.10 nginx:1.29-alpine httpd:2.4-alpine; do pull "$img"; done
       - name: Compose file is valid
         run: |
           cp .env.example .env
