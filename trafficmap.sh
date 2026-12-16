@@ -87,7 +87,9 @@ case "${1:-status}" in
     fi
     dc up -d
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
-    echo "Grafana: ssh -L $(env_value GRAFANA_PORT | sed 's/^$/3000/'):127.0.0.1:$(env_value GRAFANA_PORT | sed 's/^$/3000/') <this server>, then $(env_value GRAFANA_ROOT_URL | sed 's#^$#http://localhost:3000/#')"
+    port=$(env_value GRAFANA_PORT); port=${port:-3000}
+    url=$(env_value GRAFANA_ROOT_URL); url=${url:-http://localhost:3000/}
+    echo "Grafana: ssh -L $port:127.0.0.1:$port <this server>, then open $url"
     ;;
   check)
     check && echo 'check: ok'
