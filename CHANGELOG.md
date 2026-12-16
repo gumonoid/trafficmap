@@ -1,0 +1,32 @@
+# Changelog
+
+## v0.2.0 (2026-12-16)
+
+First release.
+
+### What it tells you
+
+- **Exposed files.** A request for `.env`, `.git/`, a key, a backup or a database dump that the server answered with the file (2xx, not an HTML page) is its own category, `exposed`. Sites that answer every path with their HTML page do not trigger it.
+- **Alerts** to Telegram, Discord, Slack or any webhook: exposed file served, SSH login, more than 5% 5xx, disk or memory almost full.
+- **Daily digest** in plain words: `./trafficmap.sh digest --send`.
+- **Traffic dashboard**: key numbers, the exposed files table, a world map with dashed country borders (the most serious category on top), events over time, requests per second, p95 per endpoint, an endpoint table, the top sources, the request list, the SSH, fail2ban and CrowdSec log.
+- **Server dashboard**: CPU, memory, disk, network, load, and CPU and memory per Docker container (also with Docker's containerd image store).
+
+### Inputs
+
+- Web: Caddy, Traefik, Nginx and Apache JSON access logs (settings in `examples/`).
+- SSH from `/var/log/auth.log`, fail2ban bans, CrowdSec bans.
+- On the first start the existing logs are read with their own times, so the last days show at once.
+
+### Setup
+
+- `./trafficmap.sh init` finds the web server's log, writes `.env` with a generated Grafana password and picks small memory limits on servers under 3 GB.
+- `./trafficmap.sh up` downloads DB-IP Lite, starts the stack and waits until the existing logs are read.
+- About 350 to 600 MB of RAM.
+
+### Security and privacy
+
+- Grafana listens on 127.0.0.1 only, refuses to start without a password and downloads no plugins.
+- Internal Docker network; Loki's delete API off; no Docker socket for Alloy.
+- The log reader runs as non-root without secrets; host metrics run in a separate container that reads no logs.
+- Ordinary visitors: address shortened to its network, query string removed, kept 7 days. Attacks and SSH: full address, 30 days.

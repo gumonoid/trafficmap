@@ -26,7 +26,7 @@
 ## Quick start
 
 ```sh
-git clone https://github.com/gumonoid/trafficmap && cd trafficmap
+git clone --branch v0.2.0 https://github.com/gumonoid/trafficmap && cd trafficmap
 ./trafficmap.sh init    # finds your web server's log, writes .env with a Grafana password
 ./trafficmap.sh up      # downloads GeoIP, starts, reads the logs you already have
 ```
@@ -49,6 +49,8 @@ Two cron lines (as the user that runs Docker):
 ```
 
 Other commands: `status`, `stop`, `check`, `digest` (prints it).
+
+To update: `git fetch --tags && git checkout <new version> && ./trafficmap.sh up`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Alerts and the digest
 
