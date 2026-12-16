@@ -8,6 +8,12 @@ See where your server's traffic comes from, what it wants, and how the server is
 - **Who**: top sources with country, city and network; the raw request list; the SSH and fail2ban log.
 - **Server**: CPU, memory, disk, network, load, and CPU and memory per Docker container.
 
+![Map of where requests come from and events over time](docs/traffic-map.png)
+
+![Requests per second, p95 by endpoint and the endpoint table](docs/performance.png)
+
+<sub>Screenshots with generated demo traffic.</sub>
+
 Built on Grafana Alloy, Loki, Prometheus and Grafana, with IP geolocation from [DB-IP Lite](https://db-ip.com).
 
 ## Requirements
