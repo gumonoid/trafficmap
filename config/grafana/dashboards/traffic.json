@@ -242,9 +242,9 @@
       "options": {
         "view": {
           "id": "coords",
-          "lat": 48,
-          "lon": 18,
-          "zoom": 3.4,
+          "lat": 30,
+          "lon": 10,
+          "zoom": 1.8,
           "allLayers": true
         },
         "controls": {
@@ -302,17 +302,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "visit"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -346,17 +335,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "bot"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -390,17 +368,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "web_probe"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -434,17 +401,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "proxy"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -478,17 +434,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "command"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -522,17 +467,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "download_link"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -566,17 +500,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "ssh_login"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -610,17 +533,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "ssh_bruteforce"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -654,17 +566,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "ssh_silent"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -698,17 +599,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "ssh_garbage"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -742,17 +632,6 @@
                 "symbol": {
                   "mode": "fixed",
                   "fixed": "img/icons/marker/square.svg"
-                },
-                "text": {
-                  "mode": "fixed",
-                  "fixed": "ssh_banned"
-                },
-                "textConfig": {
-                  "fontSize": 11,
-                  "offsetX": 10,
-                  "offsetY": 0,
-                  "textAlign": "left",
-                  "textBaseline": "middle"
                 }
               }
             }
@@ -1036,11 +915,7 @@
           "unit": "reqps",
           "custom": {
             "drawStyle": "line",
-            "fillOpacity": 20,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            },
+            "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },

@@ -35,8 +35,7 @@ for ref,(c,col) in zip(refs,COLORS.items()):
       "style":{"size":{"field":"requests","min":5,"max":20,"fixed":6},
         "color":{"fixed":col},"opacity":0.9,
         "symbol":{"mode":"fixed","fixed":"img/icons/marker/square.svg"},
-        "text":{"mode":"fixed","fixed":c},
-        "textConfig":{"fontSize":11,"offsetX":10,"offsetY":0,"textAlign":"left","textBaseline":"middle"}}}})
+        }}})
 panels.append({
  "id":1,"type":"geomap","title":"Where requests come from","datasource":DS,
  "gridPos":{"x":0,"y":0,"w":24,"h":15},
@@ -48,7 +47,7 @@ panels.append({
    {"id":"organize","options":{"renameByName":{"Value":"requests"}}}],
  "fieldConfig":{"defaults":{},"overrides":[]},
  "options":{
-   "view":{"id":"coords","lat":48,"lon":18,"zoom":3.4,"allLayers":True},
+   "view":{"id":"coords","lat":30,"lon":10,"zoom":1.8,"allLayers":True},
    "controls":{"showZoom":True,"mouseWheelZoom":True,"showAttribution":True,"showScale":False,"showMeasure":False},
    "tooltip":{"mode":"details"},
    "basemap":{"type":"geojson","name":"Countries","config":{
@@ -135,7 +134,7 @@ perf_panels.append({
  "gridPos":{"x":0,"y":0,"w":12,"h":9},
  "targets":[{"refId":"A","datasource":DS,"queryType":"range","editorMode":"code","legendFormat":"{{class}}xx",
    "expr":'sum by (class) (rate(%s | regexp "\\"status\\":(?P<class>[0-9])" | class != "" [$__interval]))' % WEB}],
- "fieldConfig":{"defaults":{"unit":"reqps","custom":{"drawStyle":"line","fillOpacity":20,"stacking":{"mode":"normal","group":"A"},"lineWidth":1,"showPoints":"never"},"color":{"mode":"palette-classic"}},
+ "fieldConfig":{"defaults":{"unit":"reqps","custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never"},"color":{"mode":"palette-classic"}},
    "overrides":[{"matcher":{"id":"byName","options":n},"properties":[{"id":"color","value":{"mode":"fixed","fixedColor":c}}]} for n,c in [("2xx","#4caf50"),("3xx","#3fa9f5"),("4xx","#f5b400"),("5xx","#ff2d2d")]]},
  "options":{"legend":{"showLegend":True,"displayMode":"list","placement":"bottom","calcs":["mean","max"]},"tooltip":{"mode":"multi","sort":"desc"}}
 })
