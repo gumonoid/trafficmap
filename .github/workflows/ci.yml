@@ -1,0 +1,29 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid
+        run: |
+          cp .env.example .env
+          sed -i 's#^WEB_LOG_DIR=.*#WEB_LOG_DIR=/tmp#; s#^GRAFANA_ADMIN_PASSWORD=.*#GRAFANA_ADMIN_PASSWORD=ci#' .env
+          docker compose config --quiet
+      - name: Alloy configs are formatted
+        run: |
+          for f in logs metrics; do
+            docker run --rm -v "$PWD/config/alloy:/c" grafana/alloy:v1.12.0 fmt "/c/$f.alloy" | diff "config/alloy/$f.alloy" -
+          done
+      - name: Dashboards match tools/dashboards.py
+        run: |
+          python3 tools/dashboards.py
+          git diff --exit-code config/grafana/dashboards
+      - name: Shell script
+        run: shellcheck trafficmap.sh
+      - name: Example configs
+        run: |
+          docker run --rm -v "$PWD/examples/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm -v "$PWD/examples/nginx.conf:/etc/nginx/conf.d/trafficmap.conf:ro" nginx:1.29-alpine nginx -t
