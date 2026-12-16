@@ -1,7 +1,7 @@
 // trafficmap: log pipeline. Reads the web server's JSON access log, the
-// sshd lines of /var/log/auth.log and the fail2ban log, adds place and
-// network from DB-IP Lite, sorts every event into a category and pushes it
-// to Loki. Nothing leaves the server.
+// sshd lines of /var/log/auth.log, the fail2ban and the CrowdSec log, adds
+// place and network from DB-IP Lite, sorts every event into a category and
+// pushes it to Loki. Nothing leaves the server.
 //
 // This Alloy parses what the internet sends (request lines, user agents, SSH
 // user names). It runs as a non-root user, holds no secrets and sees only the
@@ -31,6 +31,7 @@
 //   ssh_silent     opened an SSH connection and closed it without logging in
 //   ssh_garbage    sent bytes that are not SSH
 //   ssh_banned     fail2ban banned the address
+//   crowdsec_ban   CrowdSec banned the address
 
 // ------------------------------------------------------------------ web ----
 
@@ -253,6 +254,51 @@ loki.process "fail2ban" {
 	stage.drop {
 		source     = "category"
 		expression = "^none$"
+	}
+
+	// The extracted values do not travel to the next loki.process: hand ip
+	// and category over as labels. "enrich" moves ip to structured metadata.
+	stage.labels {
+		values = {
+			category = "",
+			ip       = "",
+		}
+	}
+
+	forward_to = [loki.process.enrich.receiver]
+}
+
+// ------------------------------------------------------------- CrowdSec ----
+
+// CrowdSec's decisions, from its own log (package installs write
+// /var/log/crowdsec.log). Only bans of a single address are shown.
+local.file_match "crowdsec" {
+	path_targets = [{"__path__" = "/host/var/log/crowdsec.log", "job" = "crowdsec"}]
+}
+
+loki.source.file "crowdsec" {
+	targets       = local.file_match.crowdsec.targets
+	forward_to    = [loki.process.crowdsec.receiver]
+	tail_from_end = true
+}
+
+loki.process "crowdsec" {
+	stage.regex {
+		expression = "\\) (?P<scenario>\\S+) by ip [^:]*: \\S+ ban on Ip (?P<ip>[0-9a-fA-F.:]+)"
+	}
+
+	stage.template {
+		source   = "category"
+		template = "{{ if .ip }}crowdsec_ban{{ else }}none{{ end }}"
+	}
+
+	stage.drop {
+		source     = "category"
+		expression = "^none$"
+	}
+
+	stage.structured_metadata {
+		values = {scenario = ""}
 	}
 
 	// The extracted values do not travel to the next loki.process: hand ip
