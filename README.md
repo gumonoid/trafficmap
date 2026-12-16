@@ -158,8 +158,8 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 
 ## Development
 
-Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. CI checks the compose file, Alloy formatting, the dashboards, the shell script and the examples.
+Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:110m countries). CI checks the compose file, Alloy formatting, the dashboards, the shell script and the examples.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The stack runs unmodified images of Grafana and Loki (AGPL-3.0), Alloy and Prometheus (Apache-2.0) and docker-socket-proxy (Apache-2.0). IP geolocation by [DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the dashboard shows this credit, keep it.
+MIT, see [LICENSE](LICENSE). The stack runs unmodified images of Grafana and Loki (AGPL-3.0), Alloy and Prometheus (Apache-2.0) and docker-socket-proxy (Apache-2.0). IP geolocation by [DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the dashboard shows this credit, keep it. Country borders from [Natural Earth](https://www.naturalearthdata.com) (public domain).
