@@ -20,7 +20,7 @@
 ## Requirements
 
 - Linux with Docker and the Compose plugin. The stack uses about 350 to 600 MB of RAM; `init` picks smaller limits on servers with less than 3 GB.
-- A web server that writes a JSON access log: **Caddy** (its default), **Nginx** or **Apache** with the formats in [`examples/`](examples/).
+- A web server or proxy that writes a JSON access log: **Caddy** (its default), **Traefik**, **Nginx** or **Apache**, with the settings in [`examples/`](examples/).
 - Optional: sshd logging to `/var/log/auth.log` (Debian, Ubuntu), fail2ban, CrowdSec.
 
 ## Quick start
@@ -86,9 +86,10 @@ Server: disk 78%, memory 6%
 
 ## Web server setup
 
-`init` finds a JSON access log of Caddy (also in Docker volumes), Nginx or Apache. If it finds none:
+`init` finds a JSON access log of Caddy or Traefik (also in Docker volumes), Nginx or Apache. If it finds none:
 
 - **Caddy**: add the `log` block from [`examples/Caddyfile`](examples/Caddyfile) to each site. Keep `mode 0644` (the log reader is not root) and keep the response headers (the Content-Type tells a leaked file from a page). Caddy in Docker: point `WEB_LOG_DIR` at the host path of its log volume.
+- **Traefik**: turn on the JSON access log as in [`examples/traefik.yml`](examples/traefik.yml), keeping only the User-Agent and Content-Type headers, then set `WEB_LOG_DIR` to the log's directory on the host and `WEB_LOG_FILES=access.json.log`. trafficmap rewrites Traefik's fields into the common format.
 - **Nginx**: add the `log_format` and `access_log` from [`examples/nginx.conf`](examples/nginx.conf), then set `WEB_LOG_DIR=/var/log/nginx` and `WEB_LOG_FILES=access.json.log`.
 - **Apache**: add the `LogFormat` and `CustomLog` from [`examples/apache.conf`](examples/apache.conf), then set `WEB_LOG_DIR=/var/log/apache2` and `WEB_LOG_FILES=access.json.log`.
 
@@ -152,7 +153,6 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 ## Limits
 
 - One server per stack, no blocking of its own.
-- Traefik's access log is not supported yet.
 - SSH lines in the classic syslog format (`Dec  6 18:16:12`) have no time zone and are read as UTC.
 - IP geolocation is approximate.
 

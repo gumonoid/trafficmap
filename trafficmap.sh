@@ -223,19 +223,21 @@ send_digest() {
 
 is_trafficmap_json() {
   # True when the file's first lines are JSON access log lines we read.
-  grep -q '"request":{"' < <(head -c 8192 "$1" 2>/dev/null)
+  grep -Eq '"request":\{"|"DownstreamStatus":' < <(head -c 8192 "$1" 2>/dev/null)
 }
 
 find_web_log() {
   # Prints "<dir> <file glob> <server>" for the first JSON access log found.
   local f
   for f in /var/log/caddy/*.log /var/lib/docker/volumes/*caddy*/_data/*.log \
+    /var/log/traefik/*.log /var/lib/docker/volumes/*traefik*/_data/*.log \
     /var/log/nginx/access.json.log /var/log/apache2/access.json.log /var/log/httpd/access.json.log; do
     [ -f "$f" ] || continue
     case $f in *-[0-9][0-9][0-9][0-9]-*) continue ;; esac  # a rolled copy
     if is_trafficmap_json "$f"; then
       case $f in */nginx/*) echo "$(dirname "$f") $(basename "$f") Nginx" ;;
         */apache2/* | */httpd/*) echo "$(dirname "$f") $(basename "$f") Apache" ;;
+        *traefik*) echo "$(dirname "$f") $(basename "$f") Traefik" ;;
         *) echo "$(dirname "$f") $(basename "$f") Caddy" ;; esac
       return 0
     fi
@@ -257,7 +259,7 @@ init() {
     echo "web log: $server, $dir/$file"
   else
     echo 'web log: no JSON access log found. Set up your web server with one of'
-    echo '  examples/Caddyfile, examples/nginx.conf, examples/apache.conf'
+    echo '  examples/Caddyfile, examples/nginx.conf, examples/apache.conf, examples/traefik.yml'
     echo 'then set WEB_LOG_DIR and WEB_LOG_FILES in .env.'
     [ -f /var/log/nginx/access.log ] && echo '  (found /var/log/nginx/access.log, but it is not JSON: see examples/nginx.conf)'
     [ -f /var/log/apache2/access.log ] && echo '  (found /var/log/apache2/access.log, but it is not JSON: see examples/apache.conf)'

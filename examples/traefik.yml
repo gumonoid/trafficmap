@@ -1,0 +1,18 @@
+# Traefik v3 static configuration (traefik.yml): a JSON access log that
+# trafficmap reads. Keep the User-Agent and Content-Type headers; drop the
+# rest (cookies and tokens stay out of the log). Then set in .env:
+#   WEB_LOG_DIR=/var/log/traefik      (the host path, if Traefik runs in Docker)
+#   WEB_LOG_FILES=access.json.log
+# Command-line form: --accesslog.filepath=... --accesslog.format=json
+#   --accesslog.fields.headers.defaultmode=drop
+#   --accesslog.fields.headers.names.User-Agent=keep
+#   --accesslog.fields.headers.names.Content-Type=keep
+accessLog:
+  filePath: /var/log/traefik/access.json.log
+  format: json
+  fields:
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+        Content-Type: keep

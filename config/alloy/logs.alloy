@@ -7,8 +7,8 @@
 // user names). It runs as a non-root user, holds no secrets and sees only the
 // logs and the GeoIP files.
 //
-// Web log format: Caddy's JSON access log, or Nginx or Apache with the
-// formats in examples/ (same field names). Keep the response headers in the
+// Web log format: Caddy's JSON access log, Traefik's JSON access log, or
+// Nginx or Apache with the formats in examples/ (same field names as Caddy). Keep the response headers in the
 // log: "exposed" needs the Content-Type to tell a real file from a site that
 // answers every path with its HTML page.
 //
@@ -54,6 +54,53 @@ loki.source.file "web" {
 }
 
 loki.process "web" {
+	// Traefik writes its own JSON (ClientHost, RequestPath, Duration in
+	// nanoseconds...). Rewrite such a line into the shape Caddy uses, so the
+	// rest of the pipeline and the dashboards see one format. Numbers are
+	// read from the raw line; strings are JSON-escaped again here.
+	stage.match {
+		selector = "{job=\"web\"} |= \"\\\"DownstreamStatus\\\":\""
+
+		stage.json {
+			expressions = {
+				t_ip     = "ClientHost",
+				t_method = "RequestMethod",
+				t_uri    = "RequestPath",
+				t_proto  = "RequestProtocol",
+				t_host   = "RequestHost",
+				t_ua     = "\"request_User-Agent\"",
+				t_ctype  = "\"downstream_Content-Type\"",
+				t_start  = "StartUTC",
+			}
+		}
+
+		stage.regex {
+			expression = "\"DownstreamStatus\":(?P<t_status>[0-9]+)"
+		}
+
+		stage.regex {
+			expression = "\"DownstreamContentSize\":(?P<t_size>[0-9]+)"
+		}
+
+		stage.regex {
+			expression = "\"Duration\":(?P<t_dur>[0-9]+)"
+		}
+
+		stage.timestamp {
+			source = "t_start"
+			format = "RFC3339Nano"
+		}
+
+		stage.template {
+			source   = "t_line"
+			template = `{"request":{"client_ip":"{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_ip) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}","remote_ip":"{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_ip) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}","method":"{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_method) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}","uri":"{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_uri) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}","proto":"{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_proto) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}","host":"{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_host) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}","headers":{"User-Agent":["{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_ua) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}"]}},"status":{{ .t_status }},"size":{{ .t_size }},"duration":{{ $p := Replace (printf "%010s" .t_dur) " " "0" -1 }}{{ regexReplaceAll "^([0-9]*)([0-9]{9})$" $p "${1}.${2}" }},"resp_headers":{"Content-Type":["{{ Replace (Replace (regexReplaceAll "[\\x00-\\x1f]" (print .t_ctype) "") "\\" "\\\\" -1) "\"" "\\\"" -1 }}"]}}`
+		}
+
+		stage.output {
+			source = "t_line"
+		}
+	}
+
 	// Apache logs the duration in microseconds (examples/apache.conf): turn
 	// "duration_us":1234 into "duration":0.001234 so every server looks alike.
 	stage.replace {
