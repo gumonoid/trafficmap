@@ -2,6 +2,7 @@
 # trafficmap: start, stop and inspect the stack. Run from anywhere.
 #
 # Commands:
+#   init     find the web server's logs and write .env (first time)
 #   up       check .env and the logs, download GeoIP if missing, start
 #   status   what is running (default)
 #   stop     stop the containers, keep the data
@@ -220,6 +221,58 @@ send_digest() {
   done
 }
 
+is_trafficmap_json() {
+  # True when the file's first lines are JSON access log lines we read.
+  grep -q '"request":{"' < <(head -c 8192 "$1" 2>/dev/null)
+}
+
+find_web_log() {
+  # Prints "<dir> <file glob> <server>" for the first JSON access log found.
+  local f
+  for f in /var/log/caddy/*.log /var/lib/docker/volumes/*caddy*/_data/*.log \
+    /var/log/nginx/access.json.log /var/log/apache2/access.json.log /var/log/httpd/access.json.log; do
+    [ -f "$f" ] || continue
+    case $f in *-[0-9][0-9][0-9][0-9]-*) continue ;; esac  # a rolled copy
+    if is_trafficmap_json "$f"; then
+      case $f in */nginx/*) echo "$(dirname "$f") $(basename "$f") Nginx" ;;
+        */apache2/* | */httpd/*) echo "$(dirname "$f") $(basename "$f") Apache" ;;
+        *) echo "$(dirname "$f") $(basename "$f") Caddy" ;; esac
+      return 0
+    fi
+  done
+  return 1
+}
+
+init() {
+  local found dir file server pw mem_kb
+  if [ -f .env ]; then
+    echo '.env exists already; edit it or remove it to start over' >&2
+    return 2
+  fi
+  cp .env.example .env
+  chmod 600 .env
+  if found=$(find_web_log); then
+    read -r dir file server <<<"$found"
+    sed -i "s#^WEB_LOG_DIR=.*#WEB_LOG_DIR=$dir#; s#^WEB_LOG_FILES=.*#WEB_LOG_FILES=$file#" .env
+    echo "web log: $server, $dir/$file"
+  else
+    echo 'web log: no JSON access log found. Set up your web server with one of'
+    echo '  examples/Caddyfile, examples/nginx.conf, examples/apache.conf'
+    echo 'then set WEB_LOG_DIR and WEB_LOG_FILES in .env.'
+    [ -f /var/log/nginx/access.log ] && echo '  (found /var/log/nginx/access.log, but it is not JSON: see examples/nginx.conf)'
+    [ -f /var/log/apache2/access.log ] && echo '  (found /var/log/apache2/access.log, but it is not JSON: see examples/apache.conf)'
+  fi
+  pw=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  sed -i "s#^GRAFANA_ADMIN_PASSWORD=.*#GRAFANA_ADMIN_PASSWORD=$pw#" .env
+  echo "Grafana: user admin, password in .env (GRAFANA_ADMIN_PASSWORD)"
+  mem_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
+  if [ "${mem_kb:-0}" -gt 0 ] && [ "$mem_kb" -lt 3000000 ]; then
+    sed -i -E 's/^(LOKI_MEMORY)=.*/\1=384m/; s/^(PROMETHEUS_MEMORY)=.*/\1=256m/; s/^(GRAFANA_MEMORY)=.*/\1=256m/; s/^(ALLOY_MEMORY)=.*/\1=192m/; s/^(ALLOY_METRICS_MEMORY)=.*/\1=192m/; s/^(PROMETHEUS_RETENTION_TIME)=.*/\1=15d/; s/^(PROMETHEUS_RETENTION_SIZE)=.*/\1=1GB/' .env
+    echo "memory: $((mem_kb / 1024)) MB on this server, using the small-server limits"
+  fi
+  echo 'Next: optional alert channels in .env (Telegram, Discord, Slack), then ./trafficmap.sh up'
+}
+
 readable_by_group() {
   # True when $1 is world-readable, or group-readable by gid $2.
   local mode gid
@@ -230,7 +283,7 @@ readable_by_group() {
 
 check() {
   local fail='' dir files gid f found
-  [ -f .env ] || { echo 'No .env: cp .env.example .env and fill it in' >&2; return 2; }
+  [ -f .env ] || { echo 'No .env: run ./trafficmap.sh init (or cp .env.example .env and fill it in)' >&2; return 2; }
   [ -n "$(env_value GRAFANA_ADMIN_PASSWORD)" ] || { echo 'Set GRAFANA_ADMIN_PASSWORD in .env (openssl rand -hex 16)' >&2; fail=1; }
   dir=$(env_value WEB_LOG_DIR)
   files=$(env_value WEB_LOG_FILES); files=${files:-access.log}
@@ -256,6 +309,9 @@ check() {
 }
 
 case "${1:-status}" in
+  init)
+    init
+    ;;
   up)
     check
     if [ ! -s geoip/dbip-city-lite.mmdb ] || [ ! -s geoip/dbip-asn-lite.mmdb ]; then
@@ -294,7 +350,7 @@ case "${1:-status}" in
     fi
     ;;
   *)
-    echo "Usage: $0 {up|status|stop|geoip|check|digest [--send]}" >&2
+    echo "Usage: $0 {init|up|status|stop|geoip|check|digest [--send]}" >&2
     exit 2
     ;;
 esac
