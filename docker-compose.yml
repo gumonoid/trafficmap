@@ -1,0 +1,170 @@
+# trafficmap: where your server's traffic comes from, and how the server is
+# doing. Everything runs on your server; nothing is sent anywhere.
+#
+#   cp .env.example .env    # set WEB_LOG_DIR and GRAFANA_ADMIN_PASSWORD
+#   ./trafficmap.sh up
+#
+# Networks: every service is on "trafficmap", an internal network with no way
+# out to the internet. Only Grafana is published, on 127.0.0.1 by default:
+# open it over an SSH tunnel (see README.md).
+name: trafficmap
+
+services:
+  # Loki and Alloy run as non-root users, but a new named volume is owned by
+  # root.
+  init:
+    image: busybox:1.37
+    command: sh -c 'chown -R 10001:10001 /loki && chown -R 473:473 /alloy'
+    network_mode: none
+    volumes:
+      - loki-data:/loki
+      - alloy-data:/alloy
+    restart: "no"
+
+  loki:
+    image: grafana/loki:3.6.0
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: -config.file=/etc/loki/loki.yaml
+    networks: [trafficmap]
+    volumes:
+      - ./config/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    mem_limit: 1g
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-30d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-5GB}
+      - --web.enable-remote-write-receiver
+    networks: [trafficmap]
+    volumes:
+      - ./config/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus-data:/prometheus
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # The Docker socket gives root on the host, so no Alloy gets it. This proxy
+  # answers only GET requests for the engine info and the containers (names
+  # for the container metrics). A container's details include its env, so
+  # only alloy-metrics, on the internal network, can ask it.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      POST: 0
+      DISABLE_IPV6: 1
+    networks: [trafficmap]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 64m
+    restart: unless-stopped
+
+  # Logs: the only part that parses data from the internet (request lines,
+  # user agents, SSH user names). Not root, no secrets, no host filesystem:
+  # only the logs it reads and the GeoIP files.
+  alloy:
+    image: grafana/alloy:v1.12.0
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      loki:
+        condition: service_started
+    # The image's alloy user, plus the group that may read the logs (adm on
+    # Debian and Ubuntu: /var/log/auth.log, fail2ban, Nginx).
+    user: "473:473"
+    group_add: ["${LOG_GROUP_ID:-4}"]
+    environment:
+      WEB_LOG_FILES: ${WEB_LOG_FILES:-access.log}
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/logs.alloy
+    networks: [trafficmap]
+    volumes:
+      - ./config/alloy/logs.alloy:/etc/alloy/logs.alloy:ro
+      - ${WEB_LOG_DIR:?set WEB_LOG_DIR in .env}:/logs/web:ro
+      # The directory, not the files: logrotate replaces them.
+      - /var/log:/host/var/log:ro
+      - ./geoip:/geoip:ro
+      - alloy-data:/var/lib/alloy/data
+    mem_limit: 384m
+    restart: unless-stopped
+
+  # Metrics: CPU, memory, disk, network, containers. Root with the host
+  # filesystem read-only (node exporter and cAdvisor need it), so it reads no
+  # logs and listens on no network port.
+  alloy-metrics:
+    image: grafana/alloy:v1.12.0
+    depends_on:
+      - prometheus
+      - docker-proxy
+    # The container metrics read the host's cgroup tree.
+    cgroup: host
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/metrics.alloy
+    networks: [trafficmap]
+    volumes:
+      - ./config/alloy/metrics.alloy:/etc/alloy/metrics.alloy:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - alloy-metrics-data:/var/lib/alloy/data
+    mem_limit: 256m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    depends_on:
+      - loki
+      - prometheus
+    # Grafana falls back to admin/admin when the password is empty; refuse to
+    # start instead. The password is used on the first start only.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - '[ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "GRAFANA_ADMIN_PASSWORD is not set" >&2; exit 1; }; exec /run.sh'
+    environment:
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000/}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    networks: [trafficmap, grafana-port]
+    ports:
+      - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    mem_limit: 512m
+    restart: unless-stopped
+
+networks:
+  trafficmap:
+    internal: true
+  # A port cannot be published from an internal network.
+  grafana-port:
+
+volumes:
+  loki-data:
+  prometheus-data:
+  alloy-data:
+  alloy-metrics-data:
+  grafana-data:
