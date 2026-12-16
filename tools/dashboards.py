@@ -212,7 +212,7 @@ kpi_panels.append({
         "service_name":True,"detected_level":True,"route":True,"lat":True,"lon":True,"asn":True,"country_name":True,"category":True},
      "indexByName":{"Time":0,"uri":1,"status":2,"size":3,"ctype":4,"ip":5,"country":6,"city":7,"org":8},
      "renameByName":{"Time":"when","size":"bytes","ctype":"content type","org":"network"}}}],
- "fieldConfig":{"defaults":{"custom":{"filterable":True},"noValue":"Nothing exposed in this time range"},"overrides":[
+ "fieldConfig":{"defaults":{"custom":{"filterable":True}},"overrides":[
    {"matcher":{"id":"byName","options":"uri"},"properties":[{"id":"custom.cellOptions","value":{"type":"color-text"}},{"id":"color","value":{"mode":"fixed","fixedColor":"#ff2d2d"}}]}]},
  "options":{"showHeader":True,"cellHeight":"sm","sortBy":[{"displayName":"when","desc":True}]}
 })

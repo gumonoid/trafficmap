@@ -525,8 +525,7 @@
         "defaults": {
           "custom": {
             "filterable": true
-          },
-          "noValue": "Nothing exposed in this time range"
+          }
         },
         "overrides": [
           {
