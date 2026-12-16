@@ -44,6 +44,35 @@ geoip() {
   done
 }
 
+metric_sum() {
+  # Sum of one Prometheus metric in the text on stdin.
+  awk -v m="$1" '$1 ~ "^"m"([{]|$)" { s += $NF } END { printf "%.0f", s }'
+}
+
+catch_up() {
+  # On a first start Alloy reads the existing logs from the start. Wait until
+  # it has read them, then make Loki flush: lines older than a few hours are
+  # only found once they are on disk.
+  local id metrics read size i
+  id=$(dc ps -q alloy)
+  [ -n "$id" ] || return 0
+  echo -n 'Reading the existing logs'
+  for i in $(seq 1 120); do
+    metrics=$(docker run --rm --network "container:$id" busybox:1.37 wget -qO- http://127.0.0.1:12345/metrics 2>/dev/null || true)
+    read=$(metric_sum loki_source_file_read_bytes_total <<<"$metrics")
+    size=$(metric_sum loki_source_file_file_bytes_total <<<"$metrics")
+    if [ -n "$metrics" ] && [ "${size:-0}" -gt 0 ] && [ "$read" -ge "$size" ]; then
+      echo " done ($(( size / 1024 )) KiB)"
+      sleep 5
+      docker run --rm --network trafficmap_trafficmap busybox:1.37 wget -qO- --post-data '' http://loki:3100/flush >/dev/null 2>&1 || true
+      return 0
+    fi
+    [ "$i" = 1 ] || echo -n .
+    sleep 5
+  done
+  echo ' still reading; older events appear within the hour'
+}
+
 readable_by_group() {
   # True when $1 is world-readable, or group-readable by gid $2.
   local mode gid
@@ -86,6 +115,7 @@ case "${1:-status}" in
       geoip
     fi
     dc up -d
+    catch_up
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
     port=$(env_value GRAFANA_PORT); port=${port:-3000}
     url=$(env_value GRAFANA_ROOT_URL); url=${url:-http://localhost:3000/}
