@@ -27,3 +27,4 @@ jobs:
         run: |
           docker run --rm -v "$PWD/examples/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           docker run --rm -v "$PWD/examples/nginx.conf:/etc/nginx/conf.d/trafficmap.conf:ro" nginx:1.29-alpine nginx -t
+          docker run --rm -v "$PWD/examples/apache.conf:/tm/apache.conf:ro" httpd:2.4-alpine sh -c 'printf "Define APACHE_LOG_DIR /tmp\nInclude /tm/apache.conf\n" >> /usr/local/apache2/conf/httpd.conf && httpd -t'

@@ -19,7 +19,7 @@ Built on Grafana Alloy, Loki, Prometheus and Grafana, with IP geolocation from [
 ## Requirements
 
 - Linux with Docker and the Compose plugin; about 2.5 GB of RAM to spare (memory limits: Loki 1 GB, Prometheus 1 GB, Grafana 512 MB, Alloy 640 MB).
-- A web server that writes a JSON access log: **Caddy** (its default) or **Nginx** with the `log_format` in [`examples/nginx.conf`](examples/nginx.conf).
+- A web server that writes a JSON access log: **Caddy** (its default), **Nginx** with the `log_format` in [`examples/nginx.conf`](examples/nginx.conf) or **Apache** with the `LogFormat` in [`examples/apache.conf`](examples/apache.conf).
 - Optional: sshd logging to `/var/log/auth.log` (Debian, Ubuntu) and fail2ban.
 
 ## Quick start
@@ -52,6 +52,8 @@ Other commands: `./trafficmap.sh status`, `stop`, `check`.
 **Caddy**: add the `log` block from [`examples/Caddyfile`](examples/Caddyfile) to each site. Keep `mode 0644`: the log reader is not root. Caddy in Docker: point `WEB_LOG_DIR` at the host path of its log volume (`docker volume inspect <volume>`).
 
 **Nginx**: add the `log_format` and `access_log` from [`examples/nginx.conf`](examples/nginx.conf), then set `WEB_LOG_DIR=/var/log/nginx` and `WEB_LOG_FILES=access.json.log`. Lines that are not this JSON (for example the default combined log, if it goes to the same file) are dropped.
+
+**Apache**: add the `LogFormat` and `CustomLog` from [`examples/apache.conf`](examples/apache.conf), then set `WEB_LOG_DIR=/var/log/apache2` and `WEB_LOG_FILES=access.json.log`.
 
 Behind a CDN or load balancer, make the web server log the real client address (Caddy: `trusted_proxies`; Nginx: `real_ip_header`), or every request comes from the proxy.
 

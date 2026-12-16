@@ -50,6 +50,13 @@ loki.source.file "web" {
 }
 
 loki.process "web" {
+	// Apache logs the duration in microseconds (examples/apache.conf): turn
+	// "duration_us":1234 into "duration":0.001234 so every server looks alike.
+	stage.replace {
+		expression = `"(duration_us":[0-9]+)`
+		replace    = `{{ $d := regexReplaceAll "^duration_us\":" .Value "" }}{{ $p := Replace (printf "%07s" $d) " " "0" -1 }}duration":{{ regexReplaceAll "^([0-9]*)([0-9]{6})$" $p "${1}.${2}" }}`
+	}
+
 	stage.json {
 		expressions = {
 			ip     = "request.client_ip",
