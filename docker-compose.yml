@@ -163,6 +163,7 @@ services:
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./config/grafana/maps/borders-dashed.geojson:/usr/share/grafana/public/maps/trafficmap-borders.geojson:ro
       # Alert rules and notification channels, from `trafficmap.sh up`.
       - ./state/alerting:/etc/grafana/provisioning/alerting:ro
       - grafana-data:/var/lib/grafana

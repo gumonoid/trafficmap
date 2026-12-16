@@ -773,11 +773,27 @@
                 "fixed": "#1d3a2a"
               },
               "opacity": 0.9,
-              "lineWidth": 1
+              "lineWidth": 0
             }
           }
         },
         "layers": [
+          {
+            "type": "geojson",
+            "name": "Borders",
+            "tooltip": false,
+            "config": {
+              "src": "public/maps/trafficmap-borders.geojson",
+              "rules": [],
+              "style": {
+                "color": {
+                  "fixed": "#6f9a7d"
+                },
+                "opacity": 0.8,
+                "lineWidth": 1
+              }
+            }
+          },
           {
             "type": "markers",
             "name": "exposed",

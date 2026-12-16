@@ -53,8 +53,11 @@ panels.append({
    "tooltip":{"mode":"details"},
    "basemap":{"type":"geojson","name":"Countries","config":{
       "src":"public/maps/countries.geojson","rules":[],
-      "style":{"color":{"fixed":"#1d3a2a"},"opacity":0.9,"lineWidth":1}}},
-   "layers":geo_layers}
+      "style":{"color":{"fixed":"#1d3a2a"},"opacity":0.9,"lineWidth":0}}},
+   # Dashed country outlines (config/grafana/maps, from tools/borders.py).
+   "layers":[{"type":"geojson","name":"Borders","tooltip":False,"config":{
+      "src":"public/maps/trafficmap-borders.geojson","rules":[],
+      "style":{"color":{"fixed":"#6f9a7d"},"opacity":0.8,"lineWidth":1}}}]+geo_layers}
 })
 panels.append({
  "id":2,"type":"timeseries","title":"When and what","datasource":DS,
