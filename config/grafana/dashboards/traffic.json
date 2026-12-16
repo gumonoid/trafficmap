@@ -467,7 +467,7 @@
           "queryType": "range",
           "editorMode": "code",
           "maxLines": 200,
-          "expr": "{job=\"web\", category=\"exposed\"} | json uri=\"request.uri\", status=\"status\", size=\"size\", ctype=\"resp_headers.\\\"Content-Type\\\"[0]\" | line_format \"{{.uri}}\""
+          "expr": "{job=\"web\", category=\"exposed\"} | json uri=\"request.uri\", status=\"status\", size=\"size\", ctype=\"resp_headers[\\\"Content-Type\\\"][0]\" | line_format \"{{.uri}}\""
         }
       ],
       "transformations": [

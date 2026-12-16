@@ -201,7 +201,7 @@ kpi_panels.append({
  "description":"Each row is a request for a secret, repository or backup path that got a 2xx answer that was not an HTML page. Remove the file from the web root and rotate any secret it held.",
  "gridPos":{"x":0,"y":0,"w":24,"h":6},
  "targets":[{"refId":"A","datasource":DS,"queryType":"range","editorMode":"code","maxLines":200,
-   "expr":'{job="web", category="exposed"} | json uri="request.uri", status="status", size="size", ctype="resp_headers.\\"Content-Type\\"[0]" | line_format "{{.uri}}"'}],
+   "expr":'{job="web", category="exposed"} | json uri="request.uri", status="status", size="size", ctype="resp_headers[\\"Content-Type\\"][0]" | line_format "{{.uri}}"'}],
  "transformations":[
    {"id":"extractFields","options":{"source":"labels","format":"json","replace":False,"keepTime":False}},
    {"id":"organize","options":{
