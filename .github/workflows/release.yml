@@ -1,0 +1,39 @@
+name: release
+# Run by hand (Actions -> release -> Run workflow): tags the current main and
+# publishes a GitHub release with the version's section of CHANGELOG.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, as in CHANGELOG.md (for example v0.2.0)
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "not a version: $VERSION" >&2; exit 1 ;; esac
+          awk -v v="$VERSION" '$0 ~ "^## "v"( |$)" { f = 1; next } /^## / { f = 0 } f' CHANGELOG.md | sed '1{/^$/d}' > notes.md
+          [ -s notes.md ] || { echo "no section for $VERSION in CHANGELOG.md" >&2; exit 1; }
+          cat >> notes.md <<NOTES
+
+          ### Install
+
+          \`\`\`sh
+          git clone --branch $VERSION https://github.com/${{ github.repository }} && cd trafficmap
+          ./trafficmap.sh init
+          ./trafficmap.sh up
+          \`\`\`
+          NOTES
+          sed -i 's/^          //' notes.md
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md
