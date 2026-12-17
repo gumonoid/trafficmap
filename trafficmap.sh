@@ -192,7 +192,8 @@ digest() {
   fi
   echo "Web attacks: $attacks${top:+ (most from $top)}"
   echo "SSH: $ssh attempts, $banned banned${logins:+, logins from $logins}"
-  printf 'Visits: %s, 5xx: %s, p95 response %s s\n' "$visits" "$errors" "$(printf '%.2f' "${p95:-0}" 2>/dev/null || echo 0)"
+  printf 'Visits: %s, 5xx: %s, p95 response %s\n' "$visits" "$errors" \
+    "$(awk -v v="${p95:-0}" 'BEGIN { if (v + 0 < 0.001) printf "<1 ms"; else if (v + 0 < 1) printf "%.0f ms", v * 1000; else printf "%.2f s", v }')"
   echo "Server: disk $disk%, memory $mem%"
 }
 
