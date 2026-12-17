@@ -9,7 +9,7 @@ First release.
 - **Exposed files.** A request for `.env`, `.git/`, a key, a backup or a database dump that the server answered with the file (2xx, not an HTML page) is its own category, `exposed`. Sites that answer every path with their HTML page do not trigger it.
 - **Alerts** to Telegram, Discord, Slack or any webhook: exposed file served, SSH login, more than 5% 5xx, disk or memory almost full.
 - **Daily digest** in plain words: `./trafficmap.sh digest --send`.
-- **Traffic dashboard**: key numbers, the exposed files table, a world map with dashed country borders (the most serious category on top), events over time, requests per second, p95 per endpoint, an endpoint table, the top sources, the request list, the SSH, fail2ban and CrowdSec log.
+- **Traffic dashboard**: key numbers, the exposed files table, a world map with dashed country borders, Crimea as part of Ukraine (the most serious category on top), events over time, requests per second, p95 per endpoint, an endpoint table, the top sources, the request list, the SSH, fail2ban and CrowdSec log.
 - **Server dashboard**: CPU, memory, disk, network, load, and CPU and memory per Docker container (also with Docker's containerd image store).
 
 ### Inputs
