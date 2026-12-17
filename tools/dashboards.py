@@ -27,6 +27,10 @@ cat_mappings=[{"type":"value","options":{c:{"color":col,"index":i} for i,(c,col)
 panels=[]
 refs=[chr(ord("A")+i) for i in range(len(COLORS))]
 geo_targets=[]; geo_layers=[]
+# Every layer's query returns a series even without events ("or vector(0)",
+# no coordinates, so no marker): Grafana gives a layer whose filter matches
+# no frame the first query's data instead, which drew visits in the colour
+# of an empty category.
 # Markers at the same place overlap: draw the most serious category last,
 # so it is the one on top. Hovering a point lists every category there.
 DRAW_ORDER=["visit","bot","ssh_silent","ssh_garbage","web_probe","proxy","ssh_bruteforce",
@@ -35,7 +39,7 @@ assert sorted(DRAW_ORDER)==sorted(COLORS)
 for ref,c in zip(refs,DRAW_ORDER):
   col=COLORS[c]
   geo_targets.append({"refId":ref,"datasource":DS,"queryType":"instant","editorMode":"code",
-    "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range]))' % c})
+    "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range])) or vector(0)' % c})
   geo_layers.append({"type":"markers","name":c,"tooltip":True,"filterData":{"id":"byRefId","options":ref},
     "location":{"mode":"coords","latitude":"lat","longitude":"lon"},
     "config":{"showLegend":False,
