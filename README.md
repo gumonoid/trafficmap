@@ -156,11 +156,11 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 
 - One server per stack, no blocking of its own.
 - SSH lines in the classic syslog format (`Dec  6 18:16:12`) have no time zone and are read as UTC.
-- IP geolocation is approximate.
+- IP geolocation is approximate. Crimea and Sevastopol are Ukraine on the map and in the country of an address (DB-IP gives many of their networks RU).
 
 ## Development
 
-Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:110m countries). CI checks the compose file, Alloy formatting, the dashboards, the shell script and the examples.
+Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:10m countries, Ukrainian point of view, simplified). CI checks the compose file, Alloy formatting, the dashboards, the shell script and the examples.
 
 ## License
 
