@@ -585,7 +585,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"visit\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"visit\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "B",
@@ -595,7 +595,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"bot\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"bot\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "C",
@@ -605,7 +605,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_silent\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_silent\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "D",
@@ -615,7 +615,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_garbage\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_garbage\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "E",
@@ -625,7 +625,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"web_probe\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"web_probe\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "F",
@@ -635,7 +635,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"proxy\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"proxy\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "G",
@@ -645,7 +645,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_bruteforce\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_bruteforce\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "H",
@@ -655,7 +655,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_login\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_login\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "I",
@@ -665,7 +665,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_banned\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"ssh_banned\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "J",
@@ -675,7 +675,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"crowdsec_ban\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"crowdsec_ban\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "K",
@@ -685,7 +685,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"command\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"command\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "L",
@@ -695,7 +695,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"download_link\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"download_link\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         },
         {
           "refId": "M",
@@ -705,7 +705,7 @@
           },
           "queryType": "instant",
           "editorMode": "code",
-          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"exposed\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or vector(0)"
+          "expr": "sum by (lat, lon, country, city, org, category) (count_over_time({job=~\"web|ssh|fail2ban|crowdsec\", category=\"exposed\", category=~\"$category\", country=~\"$country\"} | lat != \"\" [$__range])) or label_replace(label_replace(vector(0), \"lat\", \"none\", \"\", \"\"), \"lon\", \"none\", \"\", \"\")"
         }
       ],
       "transformations": [
@@ -736,6 +736,22 @@
             "renameByName": {
               "Value": "requests"
             }
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "exclude",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "lat",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ]
           }
         }
       ],

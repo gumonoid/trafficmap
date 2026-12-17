@@ -28,7 +28,7 @@ panels=[]
 refs=[chr(ord("A")+i) for i in range(len(COLORS))]
 geo_targets=[]; geo_layers=[]
 # Every layer's query returns a series even without events ("or vector(0)",
-# no coordinates, so no marker): Grafana gives a layer whose filter matches
+# dropped again by the filterByValue transformation below): Grafana gives a layer whose filter matches
 # no frame the first query's data instead, which drew visits in the colour
 # of an empty category.
 # Markers at the same place overlap: draw the most serious category last,
@@ -39,7 +39,7 @@ assert sorted(DRAW_ORDER)==sorted(COLORS)
 for ref,c in zip(refs,DRAW_ORDER):
   col=COLORS[c]
   geo_targets.append({"refId":ref,"datasource":DS,"queryType":"instant","editorMode":"code",
-    "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range])) or vector(0)' % c})
+    "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range])) or label_replace(label_replace(vector(0), "lat", "none", "", ""), "lon", "none", "", "")' % c})
   geo_layers.append({"type":"markers","name":c,"tooltip":True,"filterData":{"id":"byRefId","options":ref},
     "location":{"mode":"coords","latitude":"lat","longitude":"lon"},
     "config":{"showLegend":False,
@@ -55,7 +55,10 @@ panels.append({
    {"id":"labelsToFields","options":{"mode":"columns"}},
    {"id":"convertFieldType","options":{"conversions":[
       {"targetField":"lat","destinationType":"number"},{"targetField":"lon","destinationType":"number"}]}},
-   {"id":"organize","options":{"renameByName":{"Value":"requests"}}}],
+   {"id":"organize","options":{"renameByName":{"Value":"requests"}}},
+   # Drop the empty "or vector(0)" rows (no lat): Grafana would draw them at 0,0.
+   {"id":"filterByValue","options":{"type":"exclude","match":"any","filters":[
+      {"fieldName":"lat","config":{"id":"isNull","options":{}}}]}}],
  "fieldConfig":{"defaults":{},"overrides":[]},
  "options":{
    "view":{"id":"coords","lat":30,"lon":10,"zoom":1.8,"allLayers":True},
