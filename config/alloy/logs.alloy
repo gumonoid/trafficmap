@@ -429,6 +429,18 @@ loki.process "enrich" {
 		db_type = "asn"
 	}
 
+	// Crimea and Sevastopol are Ukraine. DB-IP names the region correctly but
+	// gives most of its networks the country RU.
+	stage.template {
+		source   = "geoip_country_code"
+		template = "{{ if .geoip_country_code }}{{ if eq (regexReplaceAll \"^(?i)(crimea|republic of crimea|autonomous republic of crimea|sebastopol city|sevastopol)$\" (print .geoip_subdivision_name) \"crimea\") \"crimea\" }}UA{{ else }}{{ .geoip_country_code }}{{ end }}{{ end }}"
+	}
+
+	stage.template {
+		source   = "geoip_country_name"
+		template = "{{ if .geoip_country_name }}{{ if eq (print .geoip_country_code) \"UA\" }}Ukraine{{ else }}{{ .geoip_country_name }}{{ end }}{{ end }}"
+	}
+
 	stage.labels {
 		values = {country = "geoip_country_code"}
 	}
