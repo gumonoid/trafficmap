@@ -3,7 +3,7 @@
 **Tells you when your server leaks a file, who is attacking it and how it is doing, in plain words.** A self-hosted stack for one Linux server with a website. It reads the logs you already have and sends nothing anywhere.
 
 - **Exposed files.** A request for `.env`, `.git/`, a key, a backup or a database dump that your server *answered* with the file is flagged at once. Sites that answer every path with their HTML page do not trigger it.
-- **Alerts** to Telegram, Discord, Slack or a webhook for an exposed file, an SSH login, many 5xx errors, disk or memory almost full.
+- **Alerts** to Telegram, Discord, Slack, email or a webhook for an exposed file, an SSH login, many 5xx errors, disk or memory almost full.
 - **A Telegram bot** with all of it in buttons: summary, countries, web attacks, SSH, exposed files, server, alerts you can mute for an hour or a day, and a lookup of any IP address. It needs only a bot token from @BotFather.
 - **A daily digest** in plain words: what was attacked from where, what got banned, who logged in, how fast the site was.
 - **A map** of where requests come from, coloured by what they are: visits, bots, probes, open-proxy attempts, shell commands, malware links, SSH brute force, fail2ban and CrowdSec bans.
@@ -62,6 +62,7 @@ Set one or more channels in `.env`, then run `./trafficmap.sh up` again:
 | Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: see [Telegram bot](#telegram-bot) |
 | Discord | `DISCORD_WEBHOOK_URL` |
 | Slack | `SLACK_WEBHOOK_URL` |
+| Email | `SMTP_HOST` (`host:port`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (the address only), `EMAIL_TO` (comma-separated). Port 465 uses TLS, other ports must offer STARTTLS. Gmail: `smtp.gmail.com:587` with an [app password](https://myaccount.google.com/apppasswords). |
 | Anything else | `NOTIFY_WEBHOOK_URL`: Grafana's JSON alert webhook; the digest posts `{"text": ...}` |
 
 Alerts:
