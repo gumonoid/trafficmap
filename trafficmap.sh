@@ -79,6 +79,23 @@ metric_sum() {
   awk -v m="$1" '$1 ~ "^"m"([{]|$)" { s += $NF } END { printf "%.0f", s }'
 }
 
+log_bytes() {
+  # Bytes in the logs Alloy reads, as this host sees them.
+  local dir files f total=0
+  dir=$(env_value WEB_LOG_DIR)
+  files=$(env_value WEB_LOG_FILES); files=${files:-access.log}
+  if [ -n "$dir" ] && [ -d "$dir" ]; then
+    # eval: as in check, for a {a,b} glob.
+    for f in $(cd "$dir" && eval "ls -1d $files" 2>/dev/null); do
+      total=$((total + $(stat -c %s "$dir/$f" 2>/dev/null || echo 0)))
+    done
+  fi
+  for f in /var/log/auth.log /var/log/fail2ban.log /var/log/crowdsec.log; do
+    [ -f "$f" ] && total=$((total + $(stat -c %s "$f" 2>/dev/null || echo 0)))
+  done
+  echo "$total"
+}
+
 catch_up() {
   # On a first start Alloy reads the existing logs from the start. Wait until
   # it has read them, then make Loki flush: lines older than a few hours are
@@ -86,6 +103,9 @@ catch_up() {
   local id metrics read size i
   id=$(dc ps -q alloy)
   [ -n "$id" ] || return 0
+  # Empty or missing logs: nothing to wait for (Alloy would report 0 bytes
+  # until the 10 minutes below run out).
+  [ "$(log_bytes)" -gt 0 ] || return 0
   echo -n 'Reading the existing logs'
   for i in $(seq 1 120); do
     metrics=$(docker run --rm --network "container:$id" busybox:1.37 wget -qO- http://127.0.0.1:12345/metrics 2>/dev/null || true)
