@@ -62,7 +62,7 @@ Set one or more channels in `.env`, then run `./trafficmap.sh up` again:
 | Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: see [Telegram bot](#telegram-bot) |
 | Discord | `DISCORD_WEBHOOK_URL` |
 | Slack | `SLACK_WEBHOOK_URL` |
-| Email | `SMTP_HOST` (`host:port`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (the address only), `EMAIL_TO` (comma-separated). Port 465 uses TLS, other ports must offer STARTTLS. Gmail: `smtp.gmail.com:587` with an [app password](https://myaccount.google.com/apppasswords). |
+| Email | `SMTP_HOST` (`host:port`), `SMTP_USER`, `SMTP_PASSWORD` (in single quotes if it has a `$`: `SMTP_PASSWORD='pa$word'`), `SMTP_FROM` (the address only), `EMAIL_TO` (comma-separated). Port 465 uses TLS, other ports must offer STARTTLS. Gmail: `smtp.gmail.com:587` with an [app password](https://myaccount.google.com/apppasswords). |
 | Anything else | `NOTIFY_WEBHOOK_URL`: Grafana's JSON alert webhook; the digest posts `{"text": ...}` |
 
 Alerts:
