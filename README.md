@@ -101,9 +101,9 @@ Everything trafficmap shows, in a chat, with buttons:
 | 🖥 Server | CPU, load, memory, disk, network, uptime, containers by memory and CPU |
 | 🔔 Alerts | what is firing and what is muted, with buttons to mute or unmute |
 | 🩺 Health | Loki, Prometheus and Grafana, lines read in the last hour, the last web request |
-| ⚙️ Settings | the daily summary (on or off, hour, time zone) and the language (English or Russian) |
+| ⚙️ Settings | the daily summary (on or off, hour, time zone) and the language |
 
-Each section switches between the last hour, day and week. Send an IP address (or `/ip <address>`) to see where it is, its network, what it did in the last 7 days and its latest requests; every address in a list has a 🔎 button for the same. Alerts arrive with 🔕 1 h and 🔕 24 h buttons, and the bot sends the summary every day at the hour set in Settings.
+The menu is in English and Russian: the 🇬🇧 English and 🇷🇺 Русский buttons under it switch at once, and the command list follows the language of your Telegram app. Each section switches between the last hour, day and week. Send an IP address (or `/ip <address>`) to see where it is, its network, what it did in the last 7 days and its latest requests; every address in a list has a 🔎 button for the same. Alerts arrive with 🔕 1 h and 🔕 24 h buttons, and the bot sends the summary every day at the hour set in Settings.
 
 Setup, about two minutes:
 

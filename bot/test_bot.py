@@ -138,6 +138,22 @@ class Views(Base):
                     self.assertLessEqual(len(b.get("callback_data", "").encode()), 64)
 
 
+class Language(Base):
+    def test_menu_switches_language(self):
+        bot.vector = lambda base, expr: []
+        bot.on_callback({"id": "c", "data": "lang:ru", "message": {"chat": {"id": 42}, "message_id": 5}})
+        self.assertEqual(bot.state["lang"], "ru")
+        menu = [p for m, p in self.sent.calls if m == "editMessageText"][0]
+        self.assertIn("Сводка", json.dumps(menu, ensure_ascii=False))
+        bot.on_callback({"id": "c", "data": "lang:en", "message": {"chat": {"id": 42}, "message_id": 5}})
+        self.assertEqual(bot.state["lang"], "en")
+
+    def test_commands_in_both_languages(self):
+        bot.set_commands()
+        langs = [p.get("language_code") for m, p in self.sent.calls if m == "setMyCommands"]
+        self.assertEqual(langs, [None, "ru"])
+
+
 class Alerts(Base):
     def test_resolved_event_is_not_sent(self):
         bot.on_alerts({"alerts": [

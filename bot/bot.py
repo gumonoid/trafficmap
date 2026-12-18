@@ -491,7 +491,14 @@ def reply_keyboard():
 def set_commands():
     names = ["menu", "summary", "attacks", "ssh", "exposed", "countries", "server", "alerts",
              "health", "ip", "settings"]
-    tg("setMyCommands", commands=[{"command": n, "description": t("cmd." + n)} for n in names])
+    # The command list in both languages: Telegram shows each person the one
+    # of their app's language (English for any language but Russian).
+    for lang, code in (("en", None), ("ru", "ru")):
+        cmds = [{"command": n, "description": T[lang]["cmd." + n]} for n in names]
+        if code:
+            tg("setMyCommands", commands=cmds, language_code=code)
+        else:
+            tg("setMyCommands", commands=cmds)
 
 
 # ----------------------------------------------------------------- views ----
@@ -515,7 +522,9 @@ def view_menu(rng="24h"):
           [btn(t("b.attacks"), "v:at:24h"), btn(t("b.ssh"), "v:ssh:24h")],
           [btn(t("b.exposed"), "v:ex:7d"), btn(t("b.server"), "v:sv:24h")],
           [btn(t("b.alerts"), "v:al:24h"), btn(t("b.health"), "v:he:24h")],
-          [btn(t("b.ip"), "ask:ip"), btn(t("b.settings"), "v:st:24h")]]
+          [btn(t("b.ip"), "ask:ip"), btn(t("b.settings"), "v:st:24h")],
+          [btn(("• " if state["lang"] == "en" else "") + "🇬🇧 English", "lang:en"),
+           btn(("• " if state["lang"] == "ru" else "") + "🇷🇺 Русский", "lang:ru")]]
     url = public_url()
     if url:
         kb.append([{"text": t("b.grafana"), "url": url}])
@@ -968,6 +977,13 @@ def on_callback(cb):
                 grafana(f"/api/alertmanager/grafana/api/v2/silence/{rest}", method="DELETE")
                 toast = t("al.unmutedok")
             text, kb = view_al("24h")
+        elif kind == "lang" and rest in T:
+            if rest != state["lang"]:
+                with _lock:
+                    state["lang"] = rest
+                save_state()
+                send(chat, t("st.lang"), reply_kb=reply_keyboard())
+            text, kb = view_menu()
         elif kind == "set":
             toast = settings(rest, chat)
             text, kb = view_st("24h", chat)
@@ -1001,7 +1017,6 @@ def settings(action, chat):
             state["digest_done"] = today_key()
     save_state()
     if action == "lang":
-        set_commands()
         send(chat, t("st.lang"), reply_kb=reply_keyboard())
     if action == "send":
         send_digest([chat])
