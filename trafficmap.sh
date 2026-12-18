@@ -149,6 +149,10 @@ write_alerting() {
       printf '      - uid: tm-webhook\n        type: webhook\n        settings:\n          url: "$NOTIFY_WEBHOOK_URL"\n'
     fi
     if email_enabled; then
+      case $(env_value SMTP_HOST) in
+        *:[0-9]*) ;;
+        *) echo 'alerts: SMTP_HOST needs a port, for example smtp.example.com:587' >&2 ;;
+      esac
       n=$((n + 1))
       # Grafana's server settings (GF_SMTP_*) hold the mail server and its
       # password; the addresses are not secret.
@@ -264,26 +268,35 @@ send_digest() {
   return 0
 }
 
+curl_quote() {
+  # $1 as a quoted curl config value.
+  printf '"%s"' "$(printf %s "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
+}
+
+mime_word() {
+  # $1 as an RFC 2047 header word, so a non-ASCII server name is valid.
+  printf '=?UTF-8?B?%s?=' "$(printf %s "$1" | base64 -w0)"
+}
+
 send_email() {
   # Port 465 is TLS from the start, any other port must offer STARTTLS:
   # the password never goes out in the clear. It reaches curl through a
-  # pipe, not its command line.
-  local text=$1 host user from addr rcpt args=()
+  # pipe, not its command line. --crlf: mail servers refuse bare newlines.
+  local text=$1 host user from rcpt args=()
   host=$(env_value SMTP_HOST); user=$(env_value SMTP_USER); from=$(env_value SMTP_FROM)
   case $host in
     *:465) args+=(--url "smtps://$host") ;;
-    *:*) args+=(--url "smtp://$host" --ssl-reqd) ;;
-    *) args+=(--url "smtp://$host:587" --ssl-reqd) ;;
+    *:[0-9]*) args+=(--url "smtp://$host" --ssl-reqd) ;;
+    *) echo 'digest: SMTP_HOST needs a port, for example smtp.example.com:587' >&2; return 0 ;;
   esac
-  # "Name <a@b>" or "a@b"
-  addr=${from##*<}; addr=${addr%>}
   for rcpt in $(env_value EMAIL_TO | tr ',' ' '); do args+=(--mail-rcpt "$rcpt"); done
-  if curl -fsS -K <([ -z "$user" ] || printf 'user = "%s:%s"\n' "$user" "$(env_value SMTP_PASSWORD)") \
-    "${args[@]}" --mail-from "$addr" -T - -o /dev/null <<EOF_MAIL
-From: $from
+  if curl -fsS --crlf -K <([ -z "$user" ] || printf 'user = %s\n' "$(curl_quote "$user:$(env_value SMTP_PASSWORD)")") \
+    "${args[@]}" --mail-from "$from" -T - -o /dev/null <<EOF_MAIL
+From: trafficmap <$from>
 To: $(env_value EMAIL_TO)
-Subject: $(head -n 1 <<<"$text")
+Subject: $(mime_word "$(head -n 1 <<<"$text")")
 Date: $(LC_ALL=C date -R)
+Message-ID: <$(date +%s).$$.trafficmap@${from##*@}>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: 8bit
