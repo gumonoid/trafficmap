@@ -26,6 +26,11 @@ bot_enabled() {
   [ -n "$(env_value TELEGRAM_BOT_TOKEN)" ] && [ "$(env_value TELEGRAM_BOT)" != off ]
 }
 
+email_enabled() {
+  # Mail goes out when a server, a sender and a recipient are set.
+  [ -n "$(env_value SMTP_HOST)" ] && [ -n "$(env_value SMTP_FROM)" ] && [ -n "$(env_value EMAIL_TO)" ]
+}
+
 dc() {
   local profiles=''
   bot_enabled && profiles=bot
@@ -143,6 +148,13 @@ write_alerting() {
       n=$((n + 1))
       printf '      - uid: tm-webhook\n        type: webhook\n        settings:\n          url: "$NOTIFY_WEBHOOK_URL"\n'
     fi
+    if email_enabled; then
+      n=$((n + 1))
+      # Grafana's server settings (GF_SMTP_*) hold the mail server and its
+      # password; the addresses are not secret.
+      printf '      - uid: tm-email\n        type: email\n        settings:\n          addresses: "%s"\n          singleEmail: true\n          subject: %s\n          message: %s\n' \
+        "$(env_value EMAIL_TO | tr ',' ';' | tr -cd 'A-Za-z0-9@._+;-')" "'{{ template \"tm.title\" . }}'" "'{{ template \"tm.text\" . }}'"
+    fi
     echo 'policies:'
     echo '  - orgId: 1'
     echo '    receiver: trafficmap'
@@ -248,6 +260,37 @@ send_digest() {
       | curl -fsS -K - -H 'Content-Type: application/json' --data-binary "$body" -o /dev/null \
       && echo "digest: sent to ${var%_URL}" || echo "digest: could not send to ${var%_URL}" >&2
   done
+  email_enabled && send_email "$text"
+  return 0
+}
+
+send_email() {
+  # Port 465 is TLS from the start, any other port must offer STARTTLS:
+  # the password never goes out in the clear. It reaches curl through a
+  # pipe, not its command line.
+  local text=$1 host user from addr rcpt args=()
+  host=$(env_value SMTP_HOST); user=$(env_value SMTP_USER); from=$(env_value SMTP_FROM)
+  case $host in
+    *:465) args+=(--url "smtps://$host") ;;
+    *:*) args+=(--url "smtp://$host" --ssl-reqd) ;;
+    *) args+=(--url "smtp://$host:587" --ssl-reqd) ;;
+  esac
+  # "Name <a@b>" or "a@b"
+  addr=${from##*<}; addr=${addr%>}
+  for rcpt in $(env_value EMAIL_TO | tr ',' ' '); do args+=(--mail-rcpt "$rcpt"); done
+  if curl -fsS -K <([ -z "$user" ] || printf 'user = "%s:%s"\n' "$user" "$(env_value SMTP_PASSWORD)") \
+    "${args[@]}" --mail-from "$addr" -T - -o /dev/null <<EOF_MAIL
+From: $from
+To: $(env_value EMAIL_TO)
+Subject: $(head -n 1 <<<"$text")
+Date: $(LC_ALL=C date -R)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+$text
+EOF_MAIL
+  then echo 'digest: sent by email'; else echo 'digest: could not send by email' >&2; fi
 }
 
 is_trafficmap_json() {

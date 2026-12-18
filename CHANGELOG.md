@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Email**: alerts and the daily digest by email, through your SMTP server (`SMTP_HOST`, `EMAIL_TO` and the rest in `.env`).
+
 ## v0.2.0 (2026-12-18)
 
 First release.
