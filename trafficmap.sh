@@ -10,15 +10,37 @@
 #            the log Alloy (run monthly from cron)
 #   check    only the checks that `up` runs
 #   digest   a plain-words summary of the last 24 hours; with --send, also
-#            to the channels set in .env (run daily from cron)
+#            to the channels set in .env (run daily from cron; not needed
+#            for Telegram when the bot runs: it sends its own)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-dc() { docker compose "$@"; }
-
 env_value() {
   # Last assignment of $1 in .env, without quotes.
+  [ -f .env ] || return 0
   sed -n "s/^$1=//p" .env | tail -n 1 | sed -e 's/^["'\'']//' -e 's/["'\'']$//'
+}
+
+bot_enabled() {
+  # The Telegram bot runs when a token is set, unless TELEGRAM_BOT=off.
+  [ -n "$(env_value TELEGRAM_BOT_TOKEN)" ] && [ "$(env_value TELEGRAM_BOT)" != off ]
+}
+
+dc() {
+  local profiles=''
+  bot_enabled && profiles=bot
+  SERVER_NAME=${SERVER_NAME:-$(env_value SERVER_NAME)}
+  # The host's UTC offset in minutes (+0300 -> 180), for the bot's clock.
+  BOT_TZ_OFFSET_MIN=$(date +%z | awk '{ s = substr($0, 1, 1) == "-" ? -1 : 1; print s * (substr($0, 2, 2) * 60 + substr($0, 4, 2)) }') \
+    SERVER_NAME=${SERVER_NAME:-$(hostname)} COMPOSE_PROFILES=$profiles docker compose "$@"
+}
+
+bot_secret() {
+  # Grafana sends the alerts to the bot with this; made once, kept in .env.
+  if [ -z "$(env_value BOT_WEBHOOK_SECRET)" ]; then
+    printf '\n# Made by trafficmap.sh: Grafana uses it to send alerts to the bot.\nBOT_WEBHOOK_SECRET=%s\n' \
+      "$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')" >>.env
+  fi
 }
 
 geoip() {
@@ -99,11 +121,15 @@ write_alerting() {
     echo '  - orgId: 1'
     echo '    name: trafficmap'
     echo '    receivers:'
-    if [ -n "$(env_value TELEGRAM_BOT_TOKEN)" ] && [ -n "$(env_value TELEGRAM_CHAT_ID)" ]; then
+    if bot_enabled && [ -n "$(env_value TELEGRAM_CHAT_ID)" ]; then
+      # The bot posts the alerts itself, with buttons to mute them.
+      n=$((n + 1))
+      printf '      - uid: tm-bot\n        type: webhook\n        settings:\n          url: http://bot:8080/alert\n          authorization_scheme: Bearer\n          authorization_credentials: "$BOT_WEBHOOK_SECRET"\n'
+    elif ! bot_enabled && [ -n "$(env_value TELEGRAM_BOT_TOKEN)" ] && [ -n "$(env_value TELEGRAM_CHAT_ID)" ]; then
       n=$((n + 1))
       # The chat ID is not a secret, and Grafana would turn an expanded
       # number into a number, which its Telegram settings refuse.
-      printf '      - uid: tm-telegram\n        type: telegram\n        settings:\n          bottoken: "$TELEGRAM_BOT_TOKEN"\n          chatid: "%s"\n          message: %s\n' "$(env_value TELEGRAM_CHAT_ID | tr -cd '0-9@_a-zA-Z-')" "'{{ template \"tm.text\" . }}'"
+      printf '      - uid: tm-telegram\n        type: telegram\n        settings:\n          bottoken: "$TELEGRAM_BOT_TOKEN"\n          chatid: "%s"\n          message: %s\n' "$(env_value TELEGRAM_CHAT_ID | cut -d, -f1 | tr -cd '0-9@_a-zA-Z-')" "'{{ template \"tm.text\" . }}'"
     fi
     if [ -n "$(env_value DISCORD_WEBHOOK_URL)" ]; then
       n=$((n + 1))
@@ -208,9 +234,11 @@ send_digest() {
   local text=$1 token chat url body
   token=$(env_value TELEGRAM_BOT_TOKEN); chat=$(env_value TELEGRAM_CHAT_ID)
   if [ -n "$token" ] && [ -n "$chat" ]; then
-    printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$token" \
-      | curl -fsS -K - --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" -o /dev/null \
-      && echo 'digest: sent to Telegram' || echo 'digest: could not send to Telegram' >&2
+    for chat in ${chat//,/ }; do
+      printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$token" \
+        | curl -fsS -K - --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" -o /dev/null \
+        && echo 'digest: sent to Telegram' || echo 'digest: could not send to Telegram' >&2
+    done
   fi
   body="{\"content\":$(json_string <<<"$text"),\"text\":$(json_string <<<"$text")}"
   for var in DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL NOTIFY_WEBHOOK_URL; do
@@ -273,7 +301,7 @@ init() {
     sed -i -E 's/^(LOKI_MEMORY)=.*/\1=384m/; s/^(PROMETHEUS_MEMORY)=.*/\1=256m/; s/^(GRAFANA_MEMORY)=.*/\1=256m/; s/^(ALLOY_MEMORY)=.*/\1=192m/; s/^(ALLOY_METRICS_MEMORY)=.*/\1=192m/; s/^(PROMETHEUS_RETENTION_TIME)=.*/\1=15d/; s/^(PROMETHEUS_RETENTION_SIZE)=.*/\1=1GB/' .env
     echo "memory: $((mem_kb / 1024)) MB on this server, using the small-server limits"
   fi
-  echo 'Next: optional alert channels in .env (Telegram, Discord, Slack), then ./trafficmap.sh up'
+  echo 'Next: optional Telegram bot token and alert channels in .env, then ./trafficmap.sh up'
 }
 
 readable_by_group() {
@@ -320,12 +348,21 @@ case "${1:-status}" in
     if [ ! -s geoip/dbip-city-lite.mmdb ] || [ ! -s geoip/dbip-asn-lite.mmdb ]; then
       geoip
     fi
+    bot_enabled && bot_secret
     write_alerting
     dc up -d
+    if ! bot_enabled; then
+      COMPOSE_PROFILES=bot docker compose rm -sf bot bot-init >/dev/null 2>&1 || true
+    fi
     # Grafana reads the alerting files on start only.
     dc restart grafana >/dev/null
     catch_up
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
+    if bot_enabled && [ -z "$(env_value TELEGRAM_CHAT_ID)" ]; then
+      echo 'Telegram: send any message to your bot; it answers with the chat ID to put in .env'
+    elif bot_enabled; then
+      echo 'Telegram: the bot is running; send it /start'
+    fi
     port=$(env_value GRAFANA_PORT); port=${port:-3000}
     url=$(env_value GRAFANA_ROOT_URL); url=${url:-http://localhost:3000/}
     echo "Grafana: ssh -L $port:127.0.0.1:$port <this server>, then open $url"
@@ -344,7 +381,7 @@ case "${1:-status}" in
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
     ;;
   stop)
-    dc stop
+    COMPOSE_PROFILES=bot docker compose stop
     ;;
   geoip)
     geoip

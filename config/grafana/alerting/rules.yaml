@@ -13,8 +13,10 @@ groups:
         for: 0m
         noDataState: OK
         execErrState: KeepLast
+        # An event, not a state: nothing to "resolve" (the bot says nothing then).
         labels:
           severity: critical
+          event: "true"
         annotations:
           summary: "Exposed file: {{ $labels.uri }} was served to a visitor. Remove it from the web root and rotate any secret it held."
         data:
@@ -44,6 +46,7 @@ groups:
         execErrState: KeepLast
         labels:
           severity: info
+          event: "true"
         annotations:
           summary: "SSH login from {{ $labels.ip }} ({{ $labels.country }}). If it was not you, act now."
         data:

@@ -1,3 +1,4 @@
 .env
 /geoip/
 /state/
+__pycache__/

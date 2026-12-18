@@ -6,7 +6,8 @@
 #
 # Networks: every service is on "trafficmap", an internal network with no way
 # out to the internet. Only Grafana is published, on 127.0.0.1 by default:
-# open it over an SSH tunnel (see README.md).
+# open it over an SSH tunnel (see README.md). Grafana (alert channels) and the
+# optional Telegram bot can reach the internet; nothing else can.
 name: trafficmap
 
 services:
@@ -157,6 +158,7 @@ services:
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+      BOT_WEBHOOK_SECRET: ${BOT_WEBHOOK_SECRET:-}
     networks: [trafficmap, grafana-port]
     ports:
       - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
@@ -170,9 +172,55 @@ services:
     mem_limit: ${GRAFANA_MEMORY:-512m}
     restart: unless-stopped
 
+  # Telegram bot (bot/bot.py): runs when TELEGRAM_BOT_TOKEN is set (see
+  # trafficmap.sh). It reads Loki, Prometheus and Grafana's alert API and
+  # talks to api.telegram.org; Grafana sends it the alerts on :8080, which is
+  # not published. Standard library Python, read-only, no capabilities.
+  bot:
+    image: python:3.13-alpine
+    profiles: [bot]
+    depends_on:
+      bot-init:
+        condition: service_completed_successfully
+      grafana:
+        condition: service_started
+    user: "65534:65534"
+    command: [python, -I, -u, /app/bot.py]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GRAFANA_ROOT_URL: ${GRAFANA_ROOT_URL:-}
+      BOT_WEBHOOK_SECRET: ${BOT_WEBHOOK_SECRET:-}
+      BOT_LANG: ${BOT_LANG:-en}
+      SERVER_NAME: ${SERVER_NAME:-}
+      # The first-start time zone of the daily summary (Settings changes it).
+      BOT_TZ_OFFSET_MIN: ${BOT_TZ_OFFSET_MIN:-0}
+    networks: [trafficmap, bot-internet]
+    volumes:
+      - ./bot/bot.py:/app/bot.py:ro
+      - bot-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    restart: unless-stopped
+
+  # The bot's volume is owned by root when new.
+  bot-init:
+    image: busybox:1.37
+    profiles: [bot]
+    command: chown 65534:65534 /data
+    network_mode: none
+    volumes:
+      - bot-data:/data
+    restart: "no"
+
 networks:
   trafficmap:
     internal: true
+  # The bot's way out to api.telegram.org.
+  bot-internet:
   # A port cannot be published from an internal network.
   grafana-port:
 
@@ -182,3 +230,4 @@ volumes:
   alloy-data:
   alloy-metrics-data:
   grafana-data:
+  bot-data:
