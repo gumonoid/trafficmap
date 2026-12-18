@@ -4,6 +4,7 @@
 
 - **Exposed files.** A request for `.env`, `.git/`, a key, a backup or a database dump that your server *answered* with the file is flagged at once. Sites that answer every path with their HTML page do not trigger it.
 - **Alerts** to Telegram, Discord, Slack or a webhook for an exposed file, an SSH login, many 5xx errors, disk or memory almost full.
+- **A Telegram bot** with all of it in buttons: summary, countries, web attacks, SSH, exposed files, server, alerts you can mute for an hour or a day, and a lookup of any IP address. It needs only a bot token from @BotFather.
 - **A daily digest** in plain words: what was attacked from where, what got banned, who logged in, how fast the site was.
 - **A map** of where requests come from, coloured by what they are: visits, bots, probes, open-proxy attempts, shell commands, malware links, SSH brute force, fail2ban and CrowdSec bans.
 - **Performance**: requests per second, p95 response time per endpoint, an endpoint table.
@@ -44,7 +45,7 @@ Two cron lines (as the user that runs Docker):
 ```cron
 # GeoIP data is published monthly
 17 4 3 * * /path/to/trafficmap/trafficmap.sh geoip >/dev/null
-# the daily digest
+# the daily digest (not needed for Telegram when the bot runs: it sends its own)
 5 8 * * * /path/to/trafficmap/trafficmap.sh digest --send >/dev/null
 ```
 
@@ -58,7 +59,7 @@ Set one or more channels in `.env`, then run `./trafficmap.sh up` again:
 
 | Channel | `.env` |
 | --- | --- |
-| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: create a bot with @BotFather, send it a message, read `chat.id` from `https://api.telegram.org/bot<token>/getUpdates` |
+| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: see [Telegram bot](#telegram-bot) |
 | Discord | `DISCORD_WEBHOOK_URL` |
 | Slack | `SLACK_WEBHOOK_URL` |
 | Anything else | `NOTIFY_WEBHOOK_URL`: Grafana's JSON alert webhook; the digest posts `{"text": ...}` |
@@ -85,6 +86,32 @@ SSH: 260 attempts, 17 banned, logins from 95.42.1.2 (1)
 Visits: 2615, 5xx: 30, p95 response 0.02 s
 Server: disk 78%, memory 6%
 ```
+
+## Telegram bot
+
+Everything trafficmap shows, in a chat, with buttons:
+
+| Section | What it shows |
+| --- | --- |
+| 📋 Summary | exposed files, visits and attacks with a graph, SSH tries, bans and logins, 5xx, p95, CPU, memory and disk |
+| 🌍 Countries | where visitors and attackers come from |
+| 🛡 Attacks | attacks by kind, the paths they look for, the busiest addresses |
+| 🔐 SSH | tries by kind, fail2ban and CrowdSec bans, logins, the user names tried |
+| 🔴 Exposed files | the files that were served, who got them, what to do |
+| 🖥 Server | CPU, load, memory, disk, network, uptime, containers by memory and CPU |
+| 🔔 Alerts | what is firing and what is muted, with buttons to mute or unmute |
+| 🩺 Health | Loki, Prometheus and Grafana, lines read in the last hour, the last web request |
+| ⚙️ Settings | the daily summary (on or off, hour, time zone) and the language (English or Russian) |
+
+Each section switches between the last hour, day and week. Send an IP address (or `/ip <address>`) to see where it is, its network, what it did in the last 7 days and its latest requests; every address in a list has a 🔎 button for the same. Alerts arrive with 🔕 1 h and 🔕 24 h buttons, and the bot sends the summary every day at the hour set in Settings.
+
+Setup, about two minutes:
+
+1. In Telegram, open @BotFather, send `/newbot` and copy the token.
+2. Put it in `.env` as `TELEGRAM_BOT_TOKEN=...` (and `BOT_LANG=ru` for Russian), then run `./trafficmap.sh up`.
+3. Send your bot any message. It answers with your chat ID: put it in `.env` as `TELEGRAM_CHAT_ID=...` and run `./trafficmap.sh up` again. Send `/start`.
+
+`TELEGRAM_CHAT_ID` can hold several IDs separated by commas; a group's ID works too, and then everyone in the group can use the bot. The bot answers only those chats; once one is set it ignores everyone else. To use the token only for plain alert messages, without the bot, set `TELEGRAM_BOT=off`.
 
 ## Web server setup
 
@@ -134,6 +161,7 @@ The stack reads data that attackers write (request lines, user agents, SSH user 
 - **Internal network.** All services share an internal Docker network with no way out; only Grafana's port is published, and Grafana's own network is used only to send notifications. It does not download plugins. Loki and Prometheus have no auth of their own, so do not publish them. Loki's delete API is off.
 - **Two Alloys.** `alloy` parses the logs: it runs as a non-root user, has no secrets and sees only the web logs, `/var/log` and the GeoIP files. `alloy-metrics` needs root and the host's `/`, `/proc`, `/sys` and cgroups read-only for host and container metrics; it reads no logs and listens on no port.
 - **No Docker socket for Alloy.** Container metrics come from the cgroup tree; only the names come from [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy), which allows only GET requests for the container and network lists. A container's details include its environment, so only `alloy-metrics` can reach the proxy.
+- **Telegram bot.** A separate container, read-only, without capabilities, as user `nobody`, on the internal network plus its own network to reach Telegram. It answers only the chats in `TELEGRAM_CHAT_ID`, escapes everything that comes from the logs, and uses Grafana's admin password only for the alert and mute API. Grafana sends it alerts on its port 8080 with a random secret (`BOT_WEBHOOK_SECRET`, made by `up`); the port is not published.
 - **Secrets.** `.env` is created with mode 600. Notification tokens are passed to Grafana and curl through the environment and stdin, not in files or on command lines.
 - **GeoIP downloads** are https only and used only if they look like a whole MaxMind DB.
 
@@ -160,8 +188,8 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 
 ## Development
 
-Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:10m countries, Ukrainian point of view, simplified). CI checks the compose file, Alloy formatting, the dashboards, the shell script and the examples.
+Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:10m countries, Ukrainian point of view, simplified). The bot is one file of standard-library Python, [`bot/bot.py`](bot/bot.py); its tests run with `python3 -m unittest discover -s bot`. CI checks the compose file, Alloy formatting, the dashboards, the shell script, the bot and the examples.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The stack runs unmodified images of Grafana and Loki (AGPL-3.0), Alloy and Prometheus (Apache-2.0) and docker-socket-proxy (Apache-2.0). IP geolocation by [DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the dashboard shows this credit, keep it. Country borders from [Natural Earth](https://www.naturalearthdata.com) (public domain).
+MIT, see [LICENSE](LICENSE). The stack runs unmodified images of Grafana and Loki (AGPL-3.0), Alloy and Prometheus (Apache-2.0) docker-socket-proxy (Apache-2.0) and the official Python image for the bot. IP geolocation by [DB-IP](https://db-ip.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the dashboard shows this credit, keep it. Country borders from [Natural Earth](https://www.naturalearthdata.com) (public domain).
