@@ -40,6 +40,10 @@ jobs:
           git diff --exit-code config/grafana/dashboards
       - name: Shell script
         run: shellcheck trafficmap.sh
+      - name: Telegram bot
+        run: |
+          python3 -m py_compile bot/bot.py
+          python3 -m unittest discover -s bot
       - name: Example configs
         run: |
           docker run --rm -v "$PWD/examples/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
