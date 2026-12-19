@@ -9,9 +9,12 @@
 #   geoip    download this month's DB-IP Lite files to ./geoip and restart
 #            the log Alloy (run monthly from cron)
 #   check    only the checks that `up` runs
+#   test     send a test alert and a test digest to every channel in .env
+#   cron     add the GeoIP update and the daily digest to your crontab
+#            (cron --remove takes them out)
 #   digest   a plain-words summary of the last 24 hours; with --send, also
-#            to the channels set in .env (run daily from cron; not needed
-#            for Telegram when the bot runs: it sends its own)
+#            to the channels set in .env (Telegram gets it from the bot,
+#            when the bot runs)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,13 +34,48 @@ email_enabled() {
   [ -n "$(env_value SMTP_HOST)" ] && [ -n "$(env_value SMTP_FROM)" ] && [ -n "$(env_value EMAIL_TO)" ]
 }
 
+system_lang() {
+  # The language of the system's locale (cron has no locale of its own).
+  sed -n -E 's/^(LC_ALL|LC_MESSAGES|LANG)="?([a-zA-Z]+).*/\2/p' /etc/default/locale /etc/locale.conf 2>/dev/null | head -n 1
+}
+
+locale_lang() {
+  # The language of this session's locale (over SSH it is usually the one of
+  # your own computer), else the system's. For init only: a digest from cron
+  # and one by hand must not differ.
+  local v
+  for v in "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+    case $v in '' | C | C.* | POSIX) ;; *) echo "${v%%[_.@]*}"; return 0 ;; esac
+  done
+  system_lang
+}
+
+ui_lang() {
+  # en or ru, for the digest, the alert texts and the bot's first start:
+  # TRAFFICMAP_LANG in .env, else BOT_LANG (older .env files), else the
+  # system's locale.
+  local l
+  l=$(env_value TRAFFICMAP_LANG)
+  [ -n "$l" ] || l=$(env_value BOT_LANG)
+  [ -n "$l" ] || l=$(system_lang)
+  case $l in ru*) echo ru ;; *) echo en ;; esac
+}
+
+grafana_url() {
+  # The address you open Grafana at, ending in a slash.
+  local u
+  u=$(env_value GRAFANA_ROOT_URL)
+  u=${u:-http://localhost:3000/}
+  echo "${u%/}/"
+}
+
 dc() {
   local profiles=''
   bot_enabled && profiles=bot
   SERVER_NAME=${SERVER_NAME:-$(env_value SERVER_NAME)}
   # The host's UTC offset in minutes (+0300 -> 180), for the bot's clock.
   BOT_TZ_OFFSET_MIN=$(date +%z | awk '{ s = substr($0, 1, 1) == "-" ? -1 : 1; print s * (substr($0, 2, 2) * 60 + substr($0, 4, 2)) }') \
-    SERVER_NAME=${SERVER_NAME:-$(hostname)} COMPOSE_PROFILES=$profiles docker compose "$@"
+    SERVER_NAME=${SERVER_NAME:-$(hostname)} BOT_LANG=$(ui_lang) COMPOSE_PROFILES=$profiles docker compose "$@"
 }
 
 bot_secret() {
@@ -79,21 +117,42 @@ metric_sum() {
   awk -v m="$1" '$1 ~ "^"m"([{]|$)" { s += $NF } END { printf "%.0f", s }'
 }
 
-log_bytes() {
-  # Bytes in the logs Alloy reads, as this host sees them.
-  local dir files f total=0
+log_files() {
+  # "<path on this host><tab><path in the log Alloy>" for each log there is.
+  local dir files f
   dir=$(env_value WEB_LOG_DIR)
   files=$(env_value WEB_LOG_FILES); files=${files:-access.log}
   if [ -n "$dir" ] && [ -d "$dir" ]; then
     # eval: as in check, for a {a,b} glob.
     for f in $(cd "$dir" && eval "ls -1d $files" 2>/dev/null); do
-      total=$((total + $(stat -c %s "$dir/$f" 2>/dev/null || echo 0)))
+      printf '%s\t%s\n' "$dir/$f" "/logs/web/$f"
     done
   fi
-  for f in /var/log/auth.log /var/log/fail2ban.log /var/log/crowdsec.log; do
-    [ -f "$f" ] && total=$((total + $(stat -c %s "$f" 2>/dev/null || echo 0)))
+  for f in auth.log fail2ban.log crowdsec.log; do
+    [ -f "/var/log/$f" ] && printf '%s\t%s\n' "/var/log/$f" "/host/var/log/$f"
   done
+  return 0
+}
+
+log_bytes() {
+  # Bytes in the logs Alloy reads, as this host sees them.
+  local h c total=0
+  while IFS=$'\t' read -r h c; do
+    total=$((total + $(stat -c %s "$h" 2>/dev/null || echo 0)))
+  done < <(log_files)
   echo "$total"
+}
+
+unreadable_logs() {
+  # Like log_files, for the logs with data that the log Alloy ($1) cannot
+  # open: it runs as its own user with the group LOG_GROUP_ID, which
+  # `test -r` there checks exactly (ACLs and directory modes included).
+  local h c
+  docker exec "$1" test -e / 2>/dev/null || return 0
+  while IFS=$'\t' read -r h c; do
+    [ -s "$h" ] || continue
+    docker exec "$1" test -r "$c" 2>/dev/null || printf '%s\t%s\n' "$h" "$c"
+  done < <(log_files)
 }
 
 catch_up() {
@@ -106,9 +165,25 @@ catch_up() {
   # Empty or missing logs: nothing to wait for (Alloy would report 0 bytes
   # until the 10 minutes below run out).
   [ "$(log_bytes)" -gt 0 ] || return 0
+  # Logs Alloy cannot open: say so now. When it can open none, there is
+  # nothing to wait for either.
+  local bad gid skip
+  bad=$(unreadable_logs "$id")
+  # Alloy reports the size of a file it cannot open, and never reads it:
+  # leave those out of the sums below.
+  skip=$(cut -f2 <<<"$bad" | sed 's/.*/path="&"/')
+  if [ -n "$bad" ]; then
+    gid=$(env_value LOG_GROUP_ID); gid=${gid:-4}
+    echo "error: Alloy cannot read these logs, so their events will be missing:" >&2
+    cut -f1 <<<"$bad" | sed 's/^/  /' >&2
+    echo "  Make them readable by group $gid (Caddy: mode 0644 in its log output; Nginx and auth.log: group adm)," >&2
+    echo "  or set LOG_GROUP_ID in .env to their group; then run ./trafficmap.sh up again." >&2
+    [ "$(log_bytes)" -gt "$(cut -f1 <<<"$bad" | xargs -r -d '\n' stat -c %s | awk '{ s += $1 } END { print s + 0 }')" ] || return 0
+  fi
   echo -n 'Reading the existing logs'
   for i in $(seq 1 120); do
     metrics=$(docker run --rm --network "container:$id" busybox:1.37 wget -qO- http://127.0.0.1:12345/metrics 2>/dev/null || true)
+    [ -z "$skip" ] || metrics=$(grep -vF -f <(printf '%s\n' "$skip") <<<"$metrics" || true)
     read=$(metric_sum loki_source_file_read_bytes_total <<<"$metrics")
     size=$(metric_sum loki_source_file_file_bytes_total <<<"$metrics")
     if [ -n "$metrics" ] && [ "${size:-0}" -gt 0 ] && [ "$read" -ge "$size" ]; then
@@ -127,9 +202,27 @@ catch_up() {
 write_alerting() {
   # Grafana's alert rules plus the notification channels set in .env. The
   # file names only the channels; their secrets stay in Grafana's env.
-  local dir=state/alerting f=state/alerting/notify.yaml n=0
+  local dir=state/alerting f=state/alerting/notify.yaml n=0 lang resolved
   mkdir -p "$dir"
-  cp config/grafana/alerting/rules.yaml "$dir/rules.yaml"
+  lang=$(ui_lang)
+  if [ "$lang" = ru ]; then
+    # The rules' summaries in Russian, by rule uid. The rule titles stay:
+    # silences and the bot go by them.
+    awk 'NR == FNR { i = index($0, "|"); ru[substr($0, 1, i - 1)] = substr($0, i + 1); next }
+      match($0, /- uid: [a-z0-9-]+/) { uid = substr($0, RSTART + 7, RLENGTH - 7) }
+      (uid in ru) && match($0, /^ +summary: /) { print substr($0, 1, RLENGTH) ru[uid]; next }
+      { print }' - config/grafana/alerting/rules.yaml >"$dir/rules.yaml" <<'EOF_RU'
+tm-exposed|"Файл с секретами отдан посетителю: {{ $labels.uri }}. Уберите его из web root и смените все секреты, что в нём были."
+tm-ssh-login|"Вход по SSH с {{ $labels.ip }} ({{ $labels.country }}). Если это были не вы, действуйте сейчас."
+tm-5xx|"Больше 5% запросов за 10 минут закончились ошибкой 5xx ({{ $values.A.Value }} из {{ $values.B.Value }})."
+tm-disk|"Диск / заполнен на {{ printf \"%.0f\" $values.B.Value }}%."
+tm-memory|"Память занята на {{ printf \"%.0f\" $values.B.Value }}%."
+EOF_RU
+    resolved='Решено'
+  else
+    cp config/grafana/alerting/rules.yaml "$dir/rules.yaml"
+    resolved='Resolved'
+  fi
   {
     echo 'apiVersion: 1'
     echo 'templates:'
@@ -137,9 +230,15 @@ write_alerting() {
     echo '    name: trafficmap'
     echo '    template: |'
     echo '      {{ define "tm.text" }}{{ range .Alerts.Firing }}🔴 {{ .Annotations.summary }}'
-    echo '      {{ end }}{{ range .Alerts.Resolved }}✅ Resolved: {{ .Annotations.summary }}'
-    echo '      {{ end }}{{ end }}'
-    echo '      {{ define "tm.title" }}trafficmap: {{ .CommonLabels.alertname }}{{ end }}'
+    echo "      {{ end }}{{ range .Alerts.Resolved }}✅ $resolved: {{ .Annotations.summary }}"
+    # .ExternalURL is GRAFANA_ROOT_URL, with a slash at the end.
+    echo '      {{ end }}Grafana: {{ .ExternalURL }}d/{{ if or (eq .CommonLabels.alertname "Disk almost full") (eq .CommonLabels.alertname "Memory almost full") }}trafficmap-server{{ else }}trafficmap-traffic{{ end }}{{ end }}'
+    echo '      {{ define "tm.title" }}trafficmap: {{ template "tm.name" .CommonLabels.alertname }}{{ end }}'
+    if [ "$lang" = ru ]; then
+      echo '      {{ define "tm.name" }}{{ if eq . "Exposed file served" }}Утёк файл{{ else if eq . "SSH login" }}Вход по SSH{{ else if eq . "Many server errors" }}Много ошибок 5xx{{ else if eq . "Disk almost full" }}Диск почти заполнен{{ else if eq . "Memory almost full" }}Память почти заполнена{{ else }}{{ . }}{{ end }}{{ end }}'
+    else
+      echo '      {{ define "tm.name" }}{{ . }}{{ end }}'
+    fi
   } >"$f.tmp"
   {
     echo 'contactPoints:'
@@ -233,7 +332,7 @@ by_label() {
 }
 
 digest() {
-  local exposed attacks top ssh banned logins visits errors p95 disk mem
+  local exposed attacks top ssh banned logins visits errors p95 disk mem ms
   exposed=$(by_label uri loki 'sum by (uri) (count_over_time({job="web", category="exposed"} | json uri="request.uri" [24h]))')
   attacks=$(scalar loki 'sum(count_over_time({job="web", category=~"web_probe|proxy|command|download_link"} [24h]))')
   top=$(by_label country loki 'sum by (country) (count_over_time({job="web", category=~"web_probe|proxy|command|download_link"} [24h]))')
@@ -246,17 +345,32 @@ digest() {
     | grep -o '"value":\[[^]]*\]' | head -n 1 | sed 's/.*,"\([^"]*\)"\]/\1/')
   disk=$(scalar prometheus '100 * (1 - max(node_filesystem_avail_bytes{mountpoint="/"}) / max(node_filesystem_size_bytes{mountpoint="/"}))')
   mem=$(scalar prometheus '100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))')
-  echo "trafficmap, $(hostname), last 24 hours"
-  if [ -n "$exposed" ]; then
-    echo "🔴 Exposed files: $exposed. Remove them from the web root and rotate any secret they held."
+  if [ "$(ui_lang)" = ru ]; then
+    ms=$(awk -v v="${p95:-0}" 'BEGIN { if (v + 0 < 0.001) printf "<1 мс"; else if (v + 0 < 1) printf "%.0f мс", v * 1000; else printf "%.2f с", v }')
+    echo "trafficmap, $(hostname), за последние 24 часа"
+    if [ -n "$exposed" ]; then
+      echo "🔴 Отданы файлы с секретами: $exposed. Уберите их из web root и смените секреты, что в них были."
+    else
+      echo "✅ Файлы с секретами не утекали."
+    fi
+    echo "Веб-атаки: $attacks${top:+ (больше всего: $top)}"
+    echo "SSH: попыток $ssh, забанено $banned${logins:+, входы с $logins}"
+    echo "Посещения: $visits, 5xx: $errors, p95 ответа $ms"
+    echo "Сервер: диск $disk%, память $mem%"
   else
-    echo "✅ No exposed files."
+    ms=$(awk -v v="${p95:-0}" 'BEGIN { if (v + 0 < 0.001) printf "<1 ms"; else if (v + 0 < 1) printf "%.0f ms", v * 1000; else printf "%.2f s", v }')
+    echo "trafficmap, $(hostname), last 24 hours"
+    if [ -n "$exposed" ]; then
+      echo "🔴 Exposed files: $exposed. Remove them from the web root and rotate any secret they held."
+    else
+      echo "✅ No exposed files."
+    fi
+    echo "Web attacks: $attacks${top:+ (most from $top)}"
+    echo "SSH: $ssh attempts, $banned banned${logins:+, logins from $logins}"
+    echo "Visits: $visits, 5xx: $errors, p95 response $ms"
+    echo "Server: disk $disk%, memory $mem%"
   fi
-  echo "Web attacks: $attacks${top:+ (most from $top)}"
-  echo "SSH: $ssh attempts, $banned banned${logins:+, logins from $logins}"
-  printf 'Visits: %s, 5xx: %s, p95 response %s\n' "$visits" "$errors" \
-    "$(awk -v v="${p95:-0}" 'BEGIN { if (v + 0 < 0.001) printf "<1 ms"; else if (v + 0 < 1) printf "%.0f ms", v * 1000; else printf "%.2f s", v }')"
-  echo "Server: disk $disk%, memory $mem%"
+  echo "Grafana: $(grafana_url)d/trafficmap-traffic"
 }
 
 json_string() {
@@ -267,9 +381,10 @@ json_string() {
 send_digest() {
   # Each channel set in .env; secrets go to curl on stdin, not on its
   # command line, so they do not show in the process list.
-  local text=$1 token chat url body
+  local text=$1 token chat url body name
   token=$(env_value TELEGRAM_BOT_TOKEN); chat=$(env_value TELEGRAM_CHAT_ID)
-  if [ -n "$token" ] && [ -n "$chat" ]; then
+  # When the bot runs it sends Telegram its own daily summary.
+  if [ -n "$token" ] && [ -n "$chat" ] && ! bot_enabled; then
     for chat in ${chat//,/ }; do
       printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$token" \
         | curl -fsS -K - --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" -o /dev/null \
@@ -280,9 +395,10 @@ send_digest() {
   for var in DISCORD_WEBHOOK_URL SLACK_WEBHOOK_URL NOTIFY_WEBHOOK_URL; do
     url=$(env_value "$var")
     [ -n "$url" ] || continue
+    case $var in DISCORD*) name=Discord ;; SLACK*) name=Slack ;; *) name=webhook ;; esac
     printf 'url = "%s"\n' "$url" \
       | curl -fsS -K - -H 'Content-Type: application/json' --data-binary "$body" -o /dev/null \
-      && echo "digest: sent to ${var%_URL}" || echo "digest: could not send to ${var%_URL}" >&2
+      && echo "digest: sent to $name" || echo "digest: could not send to $name" >&2
   done
   email_enabled && send_email "$text"
   return 0
@@ -324,6 +440,136 @@ Content-Transfer-Encoding: 8bit
 $text
 EOF_MAIL
   then echo 'digest: sent by email'; else echo 'digest: could not send by email' >&2; fi
+}
+
+digest_channels() {
+  # True when the digest has somewhere to go besides the bot.
+  email_enabled || [ -n "$(env_value DISCORD_WEBHOOK_URL)$(env_value SLACK_WEBHOOK_URL)$(env_value NOTIFY_WEBHOOK_URL)" ] \
+    || { ! bot_enabled && [ -n "$(env_value TELEGRAM_BOT_TOKEN)" ] && [ -n "$(env_value TELEGRAM_CHAT_ID)" ]; }
+}
+
+py() {
+  # Python for the JSON steps: this host's, else the bot's image.
+  if command -v python3 >/dev/null; then
+    python3 -I -c "$1"
+  else
+    docker run --rm -i python:3.13-alpine python -I -c "$1"
+  fi
+}
+
+grafana_api() {
+  # grafana_api METHOD PATH [BODY]: Grafana's answer, as admin. The password
+  # reaches curl through a pipe, not its command line.
+  local host port out code
+  host=$(env_value GRAFANA_BIND)
+  case $host in '' | 0.0.0.0 | '::') host=127.0.0.1 ;; *:*) host="[$host]" ;; esac
+  port=$(env_value GRAFANA_PORT)
+  out=$(curl -sS -m 60 -K <(printf 'user = %s\n' "$(curl_quote "admin:$(env_value GRAFANA_ADMIN_PASSWORD)")") \
+    -X "$1" -H 'Content-Type: application/json' ${3:+--data-binary "$3"} -w '\n%{http_code}' \
+    "http://$host:${port:-3000}$2" 2>/dev/null) || { echo '  Grafana does not answer: start the stack with ./trafficmap.sh up' >&2; return 1; }
+  code=${out##*$'\n'}
+  if [ "$code" = 401 ]; then
+    echo '  Grafana refused the admin password in .env (Grafana uses it on its first start only): put the current one in GRAFANA_ADMIN_PASSWORD' >&2
+    return 1
+  fi
+  printf '%s\n' "${out%$'\n'*}"
+}
+
+test_notify() {
+  # A test alert through each channel Grafana sends alerts to, then a test
+  # message through each channel the digest goes to.
+  local title text cfg body result fail=0 out
+  [ -f .env ] || { echo 'No .env: run ./trafficmap.sh init first' >&2; return 2; }
+  if [ "$(ui_lang)" = ru ]; then
+    title='trafficmap: проверка'
+    text="Тестовое сообщение от trafficmap с $(hostname): уведомления работают. Это не настоящий алерт."
+  else
+    title='trafficmap: test'
+    text="Test message from trafficmap on $(hostname): notifications work. This is not a real alert."
+  fi
+  echo 'Alerts (sent by Grafana):'
+  if cfg=$(grafana_api GET /api/alertmanager/grafana/config/api/v1/alerts); then
+    # Grafana's test sends with the secrets it holds, but not with our
+    # message templates: the test text goes in their place.
+    body=$(printf '{"title":%s,"text":%s,"config":%s}' "$(json_string <<<"$title")" "$(json_string <<<"$text")" "$cfg" | py '
+import json, sys
+d = json.load(sys.stdin)
+rs = [r for r in d["config"].get("alertmanager_config", {}).get("receivers", []) if r.get("name") == "trafficmap"]
+ints = rs[0].get("grafana_managed_receiver_configs") or [] if rs else []
+for i in ints:
+    i.pop("provenance", None)
+    for k, v in list(i.get("settings", {}).items()):
+        if isinstance(v, str) and "{{" in v:
+            i["settings"][k] = d["title"] if k in ("title", "subject") else d["text"]
+if ints:
+    print(json.dumps({"receivers": [{"name": "trafficmap", "grafana_managed_receiver_configs": ints}],
+                      "alert": {"labels": {"alertname": d["title"]}, "annotations": {"summary": d["text"]}}}))')
+    if [ -z "$body" ]; then
+      echo '  no channel set in .env (or ./trafficmap.sh up not run since): alerts show in Grafana only'
+    elif result=$(grafana_api POST /api/alertmanager/grafana/config/api/v1/receivers/test "$body"); then
+      out=$(py '
+import json, sys
+names = {"tm-bot": "Telegram (the bot)", "tm-telegram": "Telegram", "tm-discord": "Discord",
+         "tm-slack": "Slack", "tm-webhook": "webhook", "tm-email": "email"}
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    d = {}
+cs = [c for r in d.get("receivers") or [] for c in r.get("grafana_managed_receiver_configs") or []]
+for c in cs:
+    ok = c.get("status") == "ok"
+    print("  %s: %s" % (names.get(c.get("uid"), c.get("uid")), "sent" if ok else "FAILED: " + str(c.get("error", ""))))
+if not cs:
+    print("  FAILED: " + str(d.get("message") or "no answer from Grafana"))' <<<"$result")
+      echo "$out"
+      grep -q FAILED <<<"$out" && fail=1
+    else
+      fail=1
+    fi
+  else
+    fail=1
+  fi
+  echo 'Digest (sent by this script, as from cron):'
+  if digest_channels; then
+    out=$(send_digest "$title"$'\n'"$text" 2>&1)
+    out=${out//digest: /}
+    printf '  %s\n' "${out//$'\n'/$'\n'  }"
+    grep -q 'could not' <<<"$out" && fail=1
+  else
+    echo '  no channel besides the bot, which sends its own summary'
+  fi
+  [ "$fail" = 0 ]
+}
+
+cron_lines() {
+  # This script's crontab lines; the marker lets `cron` replace them.
+  local self
+  self="$(pwd)/trafficmap.sh"
+  echo "17 4 3 * * '$self' geoip >/dev/null # trafficmap: GeoIP data, published monthly"
+  if digest_channels; then
+    echo "5 8 * * * '$self' digest --send >/dev/null # trafficmap: the daily digest"
+  fi
+}
+
+cron_install() {
+  # Puts this script's lines in the crontab of the user running it (the one
+  # that runs Docker), in place of earlier ones; --remove takes them out.
+  local current
+  command -v crontab >/dev/null || { echo 'cron: no crontab command here; add the lines from README.md to your scheduler' >&2; return 1; }
+  current=$(crontab -l 2>/dev/null | grep -vF '# trafficmap' || true)
+  if [ "${1:-}" = --remove ]; then
+    { [ -z "$current" ] || printf '%s\n' "$current"; } | crontab -
+    echo 'cron: removed the trafficmap lines'
+    return 0
+  fi
+  { [ -z "$current" ] || printf '%s\n' "$current"; cron_lines; } | crontab -
+  echo 'cron: in your crontab now:'
+  cron_lines | sed 's/^/  /'
+  digest_channels || echo '  (no daily digest: no channel besides the Telegram bot, which sends its own)'
+}
+
+cron_installed() {
+  command -v crontab >/dev/null && grep -qF '# trafficmap' < <(crontab -l 2>/dev/null)
 }
 
 is_trafficmap_json() {
@@ -369,6 +615,8 @@ init() {
     [ -f /var/log/nginx/access.log ] && echo '  (found /var/log/nginx/access.log, but it is not JSON: see examples/nginx.conf)'
     [ -f /var/log/apache2/access.log ] && echo '  (found /var/log/apache2/access.log, but it is not JSON: see examples/apache.conf)'
   fi
+  case $(locale_lang) in ru*) sed -i 's/^TRAFFICMAP_LANG=.*/TRAFFICMAP_LANG=ru/' .env ;; *) sed -i 's/^TRAFFICMAP_LANG=.*/TRAFFICMAP_LANG=en/' .env ;; esac
+  echo "language: $(env_value TRAFFICMAP_LANG) (TRAFFICMAP_LANG in .env, from your locale)"
   pw=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
   sed -i "s#^GRAFANA_ADMIN_PASSWORD=.*#GRAFANA_ADMIN_PASSWORD=$pw#" .env
   echo "Grafana: user admin, password in .env (GRAFANA_ADMIN_PASSWORD)"
@@ -433,6 +681,11 @@ case "${1:-status}" in
     # Grafana reads the alerting files on start only.
     dc restart grafana >/dev/null
     catch_up
+    # Keep the crontab lines in step with .env (the digest line depends on
+    # the channels).
+    if cron_installed; then
+      cron_install >/dev/null || true
+    fi
     dc ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
     if bot_enabled && [ -z "$(env_value TELEGRAM_CHAT_ID)" ]; then
       echo 'Telegram: send any message to your bot; it answers with the chat ID to put in .env'
@@ -442,9 +695,17 @@ case "${1:-status}" in
     port=$(env_value GRAFANA_PORT); port=${port:-3000}
     url=$(env_value GRAFANA_ROOT_URL); url=${url:-http://localhost:3000/}
     echo "Grafana: ssh -L $port:127.0.0.1:$port <this server>, then open $url"
+    cron_installed || echo 'Schedule: ./trafficmap.sh cron adds the monthly GeoIP update and the daily digest to your crontab'
+    echo 'Notifications: ./trafficmap.sh test sends a test message to every channel'
     ;;
   check)
     check && echo 'check: ok'
+    ;;
+  test)
+    test_notify
+    ;;
+  cron)
+    cron_install "${2:-}"
     ;;
   digest)
     text=$(digest)
@@ -466,7 +727,7 @@ case "${1:-status}" in
     fi
     ;;
   *)
-    echo "Usage: $0 {init|up|status|stop|geoip|check|digest [--send]}" >&2
+    echo "Usage: $0 {init|up|status|stop|geoip|check|test|cron [--remove]|digest [--send]}" >&2
     exit 2
     ;;
 esac

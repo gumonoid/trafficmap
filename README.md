@@ -40,13 +40,18 @@ ssh -L 3000:127.0.0.1:3000 you@your-server
 
 and open <http://localhost:3000> (user `admin`, password in `.env`). Dashboards are in the **trafficmap** folder.
 
-Two cron lines (as the user that runs Docker):
+Then, as the user that runs Docker:
+
+```sh
+./trafficmap.sh cron    # monthly GeoIP update and the daily digest, in your crontab
+./trafficmap.sh test    # a test message to every alert and digest channel
+```
+
+`cron` puts these lines in your crontab, next to your own, and `up` keeps them in step with `.env`. The digest line is left out when the Telegram bot is the only channel, since the bot sends its own summary. `cron --remove` takes them out. Without `crontab`, add them to your scheduler yourself:
 
 ```cron
-# GeoIP data is published monthly
-17 4 3 * * /path/to/trafficmap/trafficmap.sh geoip >/dev/null
-# the daily digest (not needed for Telegram when the bot runs: it sends its own)
-5 8 * * * /path/to/trafficmap/trafficmap.sh digest --send >/dev/null
+17 4 3 * * '/path/to/trafficmap/trafficmap.sh' geoip >/dev/null
+5 8 * * * '/path/to/trafficmap/trafficmap.sh' digest --send >/dev/null
 ```
 
 Other commands: `status`, `stop`, `check`, `digest` (prints it).
@@ -55,7 +60,7 @@ To update: `git fetch --tags && git checkout <new version> && ./trafficmap.sh up
 
 ## Alerts and the digest
 
-Set one or more channels in `.env`, then run `./trafficmap.sh up` again:
+Set one or more channels in `.env`, run `./trafficmap.sh up` again, then `./trafficmap.sh test`: it sends a test alert through Grafana and a test digest through each channel, and says which ones failed and why.
 
 | Channel | `.env` |
 | --- | --- |
@@ -75,7 +80,9 @@ Alerts:
 | Disk almost full | `/` above 90% for 10 minutes |
 | Memory almost full | above 90% for 15 minutes |
 
-The rules are in [`config/grafana/alerting/rules.yaml`](config/grafana/alerting/rules.yaml). Without a channel the alerts show in Grafana only. Tokens stay in Grafana's environment and are never written to a file by trafficmap.
+The rules are in [`config/grafana/alerting/rules.yaml`](config/grafana/alerting/rules.yaml). Without a channel the alerts show in Grafana only. Tokens stay in Grafana's environment and are never written to a file by trafficmap. Each alert and the digest end with a link to the dashboard at `GRAFANA_ROOT_URL`: through the SSH tunnel it is `http://localhost:3000/`; set your own address there if Grafana is behind a proxy with a login.
+
+**Language.** The digest, the alert texts and the bot speak English or Russian: `TRAFFICMAP_LANG=en` or `ru` in `.env`. `init` sets it from your locale; over SSH that is usually the locale of your own computer. When it is empty, the server's locale decides (`/etc/default/locale`, as cron has no locale of its own). The alert names in Grafana stay in English.
 
 The digest looks like this:
 
@@ -86,6 +93,7 @@ Web attacks: 900 (most from VN (111), SG (109), CN (109), RU (107), BR (102))
 SSH: 260 attempts, 17 banned, logins from 95.42.1.2 (1)
 Visits: 2615, 5xx: 30, p95 response 0.02 s
 Server: disk 78%, memory 6%
+Grafana: http://localhost:3000/d/trafficmap-traffic
 ```
 
 ## Telegram bot
@@ -109,7 +117,7 @@ The menu is in English and Russian: the 🇬🇧 English and 🇷🇺 Русск
 Setup, about two minutes:
 
 1. In Telegram, open @BotFather, send `/newbot` and copy the token.
-2. Put it in `.env` as `TELEGRAM_BOT_TOKEN=...` (and `BOT_LANG=ru` for Russian), then run `./trafficmap.sh up`.
+2. Put it in `.env` as `TELEGRAM_BOT_TOKEN=...` (the bot starts in the language of `TRAFFICMAP_LANG`), then run `./trafficmap.sh up`.
 3. Send your bot any message. It answers with your chat ID: put it in `.env` as `TELEGRAM_CHAT_ID=...` and run `./trafficmap.sh up` again. Send `/start`.
 
 `TELEGRAM_CHAT_ID` can hold several IDs separated by commas; a group's ID works too, and then everyone in the group can use the bot. The bot answers only those chats; once one is set it ignores everyone else. To use the token only for plain alert messages, without the bot, set `TELEGRAM_BOT=off`.

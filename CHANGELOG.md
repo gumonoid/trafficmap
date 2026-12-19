@@ -3,7 +3,12 @@
 ## Unreleased
 
 - **Email**: alerts and the daily digest by email, through your SMTP server (`SMTP_HOST`, `EMAIL_TO` and the rest in `.env`).
-- **Faster first start**: `up` no longer waits 10 minutes when the logs are still empty.
+- **Faster first start**: `up` no longer waits 10 minutes when the logs are still empty, or when Alloy cannot open some of them: it names those files and says how to fix their permissions.
+- **`test`**: sends a test alert and a test digest to every channel and says which ones failed and why.
+- **`cron`**: puts the GeoIP update and the daily digest in your crontab (`cron --remove` takes them out); `up` keeps the lines in step with `.env`.
+- **Language**: `TRAFFICMAP_LANG` (en or ru) for the digest, the alert texts and the bot; `init` sets it from your locale. `BOT_LANG` in an older `.env` still works.
+- **Links to Grafana** in every alert and in the digest, at `GRAFANA_ROOT_URL`.
+- The digest no longer goes to Telegram when the bot runs: the bot sends its own summary.
 
 ## v0.2.0 (2026-12-18)
 
