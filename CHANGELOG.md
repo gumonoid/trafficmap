@@ -1,15 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 (2026-12-20)
 
-- **Theme**: `GRAFANA_THEME` sets Grafana's look: `dark` (the default), `light` or `system`, which follows your browser and OS. Exposed files keep a visible colour in either theme.
 - **Email**: alerts and the daily digest by email, through your SMTP server (`SMTP_HOST`, `EMAIL_TO` and the rest in `.env`).
-- **Faster first start**: `up` no longer waits 10 minutes when the logs are still empty, or when Alloy cannot open some of them: it names those files and says how to fix their permissions.
 - **`test`**: sends a test alert and a test digest to every channel and says which ones failed and why.
 - **`cron`**: puts the GeoIP update and the daily digest in your crontab (`cron --remove` takes them out); `up` keeps the lines in step with `.env`.
 - **Language**: `TRAFFICMAP_LANG` (en or ru) for the digest, the alert texts and the bot; `init` sets it from your locale. `BOT_LANG` in an older `.env` still works.
+- **Theme**: `GRAFANA_THEME` sets Grafana's look: `dark` (the default), `light` or `system`, which follows your browser and OS. Exposed files keep a visible colour in either theme.
 - **Links to Grafana** in every alert and in the digest, at `GRAFANA_ROOT_URL`.
+- **Faster first start**: `up` no longer waits 10 minutes when the logs are still empty, or when Alloy cannot open some of them: it names those files and says how to fix their permissions.
 - The digest no longer goes to Telegram when the bot runs: the bot sends its own summary.
+
+### Upgrading from v0.2.0
+
+`git fetch --tags && git checkout v0.3.0 && ./trafficmap.sh up`. Your `.env` keeps working as it is. New settings, all optional: `SMTP_*` and `EMAIL_TO`, `TRAFFICMAP_LANG`, `GRAFANA_THEME` (see `.env.example`). Then run `./trafficmap.sh cron` (it replaces the cron lines you added by hand: remove those) and `./trafficmap.sh test`.
 
 ## v0.2.0 (2026-12-18)
 
