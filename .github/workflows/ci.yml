@@ -39,7 +39,9 @@ jobs:
           python3 tools/dashboards.py
           git diff --exit-code config/grafana/dashboards
       - name: Shell script
-        run: shellcheck trafficmap.sh
+        run: |
+          shellcheck trafficmap.sh
+          python3 -m unittest discover -s tests
       - name: Telegram bot
         run: |
           python3 -m py_compile bot/bot.py

@@ -12,11 +12,13 @@
 #   test     send a test alert and a test digest to every channel in .env
 #   cron     add the GeoIP update and the daily digest to your crontab
 #            (cron --remove takes them out)
+#   demo     the stack on 6 hours of generated traffic, at
+#            http://localhost:3001, beside a real one (demo stop removes it)
 #   digest   a plain-words summary of the last 24 hours; with --send, also
 #            to the channels set in .env (Telegram gets it from the bot,
 #            when the bot runs)
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 env_value() {
   # Last assignment of $1 in .env, without quotes.
@@ -202,22 +204,30 @@ catch_up() {
 write_alerting() {
   # Grafana's alert rules plus the notification channels set in .env. The
   # file names only the channels; their secrets stay in Grafana's env.
-  local dir=state/alerting f=state/alerting/notify.yaml n=0 lang resolved
+  local dir=${1:-state/alerting} f n=0 lang resolved
+  f=$dir/notify.yaml
   mkdir -p "$dir"
   lang=$(ui_lang)
   if [ "$lang" = ru ]; then
-    # The rules' summaries in Russian, by rule uid. The rule titles stay:
-    # silences and the bot go by them.
-    awk 'NR == FNR { i = index($0, "|"); ru[substr($0, 1, i - 1)] = substr($0, i + 1); next }
+    # The rules' summaries in Russian, by rule uid, from the file the bot
+    # reads too. The rule titles stay: silences and the bot go by them.
+    awk -F '\t' 'NR == FNR { if ($0 !~ /^#/ && NF >= 4) ru[$2] = grafana_text($4); next }
       match($0, /- uid: [a-z0-9-]+/) { uid = substr($0, RSTART + 7, RLENGTH - 7) }
       (uid in ru) && match($0, /^ +summary: /) { print substr($0, 1, RLENGTH) ru[uid]; next }
-      { print }' - config/grafana/alerting/rules.yaml >"$dir/rules.yaml" <<'EOF_RU'
-tm-exposed|"Файл с секретами отдан посетителю: {{ $labels.uri }}. Уберите его из web root и смените все секреты, что в нём были."
-tm-ssh-login|"Вход по SSH с {{ $labels.ip }} ({{ $labels.country }}). Если это были не вы, действуйте сейчас."
-tm-5xx|"Больше 5% запросов за 10 минут закончились ошибкой 5xx ({{ $values.A.Value }} из {{ $values.B.Value }})."
-tm-disk|"Диск / заполнен на {{ printf \"%.0f\" $values.B.Value }}%."
-tm-memory|"Память занята на {{ printf \"%.0f\" $values.B.Value }}%."
-EOF_RU
+      { print }
+      # {label} -> {{ $labels.label }}, {A} -> the rounded value of query A;
+      # then a YAML double-quoted string.
+      function grafana_text(t,   out, k) {
+        out = ""
+        while (match(t, /\{[A-Za-z_]+\}/)) {
+          k = substr(t, RSTART + 1, RLENGTH - 2)
+          out = out substr(t, 1, RSTART - 1) (k ~ /^[A-Z]$/ ? "{{ printf \"%.0f\" $values." k ".Value }}" : "{{ $labels." k " }}")
+          t = substr(t, RSTART + RLENGTH)
+        }
+        out = out t
+        gsub(/\\/, "\\\\", out); gsub(/"/, "\\\"", out)
+        return "\"" out "\""
+      }' config/i18n/alerts.ru.tsv config/grafana/alerting/rules.yaml >"$dir/rules.yaml"
     resolved='Решено'
   else
     cp config/grafana/alerting/rules.yaml "$dir/rules.yaml"
@@ -235,7 +245,9 @@ EOF_RU
     echo '      {{ end }}Grafana: {{ .ExternalURL }}d/{{ if or (eq .CommonLabels.alertname "Disk almost full") (eq .CommonLabels.alertname "Memory almost full") }}trafficmap-server{{ else }}trafficmap-traffic{{ end }}{{ end }}'
     echo '      {{ define "tm.title" }}trafficmap: {{ template "tm.name" .CommonLabels.alertname }}{{ end }}'
     if [ "$lang" = ru ]; then
-      echo '      {{ define "tm.name" }}{{ if eq . "Exposed file served" }}Утёк файл{{ else if eq . "SSH login" }}Вход по SSH{{ else if eq . "Many server errors" }}Много ошибок 5xx{{ else if eq . "Disk almost full" }}Диск почти заполнен{{ else if eq . "Memory almost full" }}Память почти заполнена{{ else }}{{ . }}{{ end }}{{ end }}'
+      awk -F '\t' '$0 !~ /^#/ && NF >= 4 { printf "%s eq . \"%s\" }}%s", (n++ ? "{{ else if" : "{{ if"), $1, $3 }
+        BEGIN { printf "      {{ define \"tm.name\" }}" }
+        END { print (n ? "{{ else }}{{ . }}{{ end }}" : "{{ . }}") "{{ end }}" }' config/i18n/alerts.ru.tsv
     else
       echo '      {{ define "tm.name" }}{{ . }}{{ end }}'
     fi
@@ -326,7 +338,8 @@ scalar() {
 by_label() {
   # "label value, label value" for a `sum by (label)` answer, biggest first.
   local label=$1; shift
-  query "$@" | grep -o "\"$label\":\"[^\"]*\"[^}]*},\"value\":\[[^]]*\]" \
+  # No series (no logins today, say) is no error.
+  query "$@" | { grep -o "\"$label\":\"[^\"]*\"[^}]*},\"value\":\[[^]]*\]" || true; } \
     | sed "s/^\"$label\":\"\([^\"]*\)\".*,\"\([^\"]*\)\"\]$/\2 \1/" \
     | sort -rn | head -n 5 | awk '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, $1 }'
 }
@@ -572,6 +585,44 @@ cron_installed() {
   command -v crontab >/dev/null && grep -qF '# trafficmap' < <(crontab -l 2>/dev/null)
 }
 
+demo_dc() {
+  # The demo's own Compose project: its own containers, volumes and .env.
+  docker compose -p trafficmap-demo --env-file demo/.env -f docker-compose.yml -f tools/demo.compose.yml "$@"
+}
+
+demo() {
+  # The stack on generated logs, to look around without a server. It reads
+  # no logs of this host and sends no alerts: no channel is set.
+  local port demo_lang
+  if [ "${1:-}" = stop ]; then
+    [ -f demo/.env ] && demo_dc --profile bot down -v
+    rm -rf demo
+    echo 'demo: removed'
+    return 0
+  fi
+  port=${DEMO_PORT:-3001}
+  demo_lang=$(ui_lang)
+  if [ ! -s geoip/dbip-city-lite.mmdb ] || [ ! -s geoip/dbip-asn-lite.mmdb ]; then
+    geoip
+  fi
+  # Again: start over, as Alloy would read the new logs on top of the old.
+  [ -f demo/.env ] && demo_dc --profile bot down -v >/dev/null 2>&1
+  mkdir -p demo/logs demo/alerting
+  if command -v python3 >/dev/null; then
+    python3 -I tools/demo_traffic.py demo/logs
+  else
+    docker run --rm -v "$PWD:/w" -w /w -u "$(id -u):$(id -g)" python:3.13-alpine python -I tools/demo_traffic.py demo/logs
+  fi
+  printf 'WEB_LOG_DIR=%s\nGRAFANA_ADMIN_PASSWORD=demo\nGRAFANA_PORT=%s\nGRAFANA_ROOT_URL=http://localhost:%s/\nGRAFANA_THEME=%s\n' \
+    "$PWD/demo/logs" "$port" "$port" "${GRAFANA_THEME:-dark}" >demo/.env
+  # The alert rules without channels: the real .env is not read for them.
+  (env_value() { [ "$1" = TRAFFICMAP_LANG ] && echo "$demo_lang"; return 0; }; write_alerting demo/alerting >/dev/null)
+  demo_dc up -d
+  echo "demo: http://localhost:$port (user admin, password demo), the last 6 hours; the dashboards fill within a minute"
+  echo "  On a server: ssh -L $port:127.0.0.1:$port <server>, then open the same address."
+  echo '  ./trafficmap.sh demo again makes fresh traffic; ./trafficmap.sh demo stop removes it.'
+}
+
 is_trafficmap_json() {
   # True when the file's first lines are JSON access log lines we read.
   grep -Eq '"request":\{"|"DownstreamStatus":' < <(head -c 8192 "$1" 2>/dev/null)
@@ -663,6 +714,9 @@ check() {
   [ -z "$fail" ]
 }
 
+# Sourced (by the tests): the functions only.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+
 case "${1:-status}" in
   init)
     init
@@ -704,6 +758,9 @@ case "${1:-status}" in
   test)
     test_notify
     ;;
+  demo)
+    demo "${2:-}"
+    ;;
   cron)
     cron_install "${2:-}"
     ;;
@@ -727,7 +784,7 @@ case "${1:-status}" in
     fi
     ;;
   *)
-    echo "Usage: $0 {init|up|status|stop|geoip|check|test|cron [--remove]|digest [--send]}" >&2
+    echo "Usage: $0 {init|up|status|stop|geoip|check|test|cron [--remove]|demo [stop]|digest [--send]}" >&2
     exit 2
     ;;
 esac

@@ -210,6 +210,7 @@ services:
     networks: [trafficmap, bot-internet]
     volumes:
       - ./bot/bot.py:/app/bot.py:ro
+      - ./config/i18n/alerts.ru.tsv:/app/alerts.ru.tsv:ro
       - bot-data:/data
     read_only: true
     cap_drop: [ALL]

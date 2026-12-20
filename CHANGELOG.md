@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Demo**: `./trafficmap.sh demo` starts the stack on 6 hours of generated traffic at http://localhost:3001, beside a real install and without sending alerts; `demo stop` removes it.
+- **Tests** for `trafficmap.sh`, run in CI. They found a digest query that failed on a day without SSH logins; it did no harm where the script calls it, and no longer fails anywhere.
+- Russian alert names and texts are in one file, `config/i18n/alerts.ru.tsv`, read by both Grafana's rules and the bot.
+
 ## v0.3.0 (2026-12-20)
 
 - **Email**: alerts and the daily digest by email, through your SMTP server (`SMTP_HOST`, `EMAIL_TO` and the rest in `.env`).

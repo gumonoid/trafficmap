@@ -1,0 +1,10 @@
+# Alert names and texts in Russian, for Grafana (trafficmap.sh) and the bot.
+# One alert per line, tab-separated: rule title, rule uid, name, text.
+# {label} is a label of the alert (uri, ip, country); {A}, {B} a value of
+# the rule's query, rounded. The English texts are in
+# config/grafana/alerting/rules.yaml.
+Exposed file served	tm-exposed	Утёк файл	Файл с секретами отдан посетителю: {uri}. Уберите его из web root и смените все секреты, что в нём были.
+SSH login	tm-ssh-login	Вход по SSH	Вход по SSH с {ip} ({country}). Если это были не вы, действуйте сейчас.
+Many server errors	tm-5xx	Много ошибок 5xx	Больше 5% запросов за 10 минут закончились ошибкой 5xx ({A} из {B}).
+Disk almost full	tm-disk	Диск почти заполнен	Диск / заполнен на {B}%.
+Memory almost full	tm-memory	Память почти заполнена	Память занята на {B}%.
