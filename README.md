@@ -38,7 +38,7 @@ This starts the whole stack on 6 hours of generated traffic at <http://localhost
 ## Quick start
 
 ```sh
-git clone --branch v0.3.0 https://github.com/gumonoid/trafficmap && cd trafficmap
+git clone --branch v0.4.0 https://github.com/gumonoid/trafficmap && cd trafficmap
 ./trafficmap.sh init    # finds your web server's log, writes .env with a Grafana password
 ./trafficmap.sh up      # downloads GeoIP, starts, reads the logs you already have
 ```
