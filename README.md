@@ -20,6 +20,15 @@
 
 <sub>Screenshots with generated demo traffic.</sub>
 
+## Try it first
+
+```sh
+git clone https://github.com/gumonoid/trafficmap && cd trafficmap
+./trafficmap.sh demo
+```
+
+This starts the whole stack on 6 hours of generated traffic at <http://localhost:3001> (user `admin`, password `demo`): a leaked `.env`, scans, SSH brute force, bans, a slow API. It needs only Docker, reads no logs of the machine it runs on and sends no alerts, and it runs beside a real install without touching it. `./trafficmap.sh demo stop` removes it.
+
 ## Requirements
 
 - Linux with Docker and the Compose plugin. The stack uses about 350 to 600 MB of RAM; `init` picks smaller limits on servers with less than 3 GB.
@@ -199,7 +208,7 @@ The web server's own log file is outside trafficmap; the Caddy example keeps rol
 
 ## Development
 
-Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:10m countries, Ukrainian point of view, simplified). The bot is one file of standard-library Python, [`bot/bot.py`](bot/bot.py); its tests run with `python3 -m unittest discover -s bot`. CI checks the compose file, Alloy formatting, the dashboards, the shell script, the bot and the examples.
+Dashboards are generated: edit [`tools/dashboards.py`](tools/dashboards.py) and run `python3 tools/dashboards.py`. The dashed country borders come from [`tools/borders.py`](tools/borders.py) (Natural Earth 1:10m countries, Ukrainian point of view, simplified). The bot is one file of standard-library Python, [`bot/bot.py`](bot/bot.py); its tests run with `python3 -m unittest discover -s bot`. The script's tests, `python3 -m unittest discover -s tests`, source `trafficmap.sh` with fake `docker`, `curl` and `crontab` commands. Russian alert names and texts are in one file for Grafana and the bot, [`config/i18n/alerts.ru.tsv`](config/i18n/alerts.ru.tsv); the demo traffic comes from [`tools/demo_traffic.py`](tools/demo_traffic.py). CI checks the compose file, Alloy formatting, the dashboards, the shell script and its tests, the bot and the examples.
 
 ## License
 

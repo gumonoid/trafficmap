@@ -1,0 +1,18 @@
+# `./trafficmap.sh demo`: the stack on generated logs, as its own Compose
+# project (trafficmap-demo) beside a real one. Only the paths differ from
+# docker-compose.yml: the logs and the alert rules come from ./demo.
+services:
+  alloy:
+    volumes: !override
+      - ./config/alloy/logs.alloy:/etc/alloy/logs.alloy:ro
+      - ./demo/logs:/logs/web:ro
+      - ./demo/logs:/host/var/log:ro
+      - ./geoip:/geoip:ro
+      - alloy-data:/var/lib/alloy/data
+  grafana:
+    volumes: !override
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./config/grafana/maps/borders-dashed.geojson:/usr/share/grafana/public/maps/trafficmap-borders.geojson:ro
+      - ./demo/alerting:/etc/grafana/provisioning/alerting:ro
+      - grafana-data:/var/lib/grafana

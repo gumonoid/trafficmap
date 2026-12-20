@@ -10,6 +10,9 @@
 - **Links to Grafana** in every alert and in the digest, at `GRAFANA_ROOT_URL`.
 - **Faster first start**: `up` no longer waits 10 minutes when the logs are still empty, or when Alloy cannot open some of them: it names those files and says how to fix their permissions.
 - The digest no longer goes to Telegram when the bot runs: the bot sends its own summary.
+- **Demo**: `./trafficmap.sh demo` starts the stack on 6 hours of generated traffic at http://localhost:3001, beside a real install and without sending alerts; `demo stop` removes it.
+- **Tests** for `trafficmap.sh`, run in CI. They found a digest query that failed on a day without SSH logins; it did no harm where the script calls it, and no longer fails anywhere.
+- Russian alert names and texts are in one file, `config/i18n/alerts.ru.tsv`, read by both Grafana's rules and the bot.
 
 ### Upgrading from v0.2.0
 

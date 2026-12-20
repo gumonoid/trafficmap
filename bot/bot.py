@@ -217,18 +217,27 @@ T = {
 }
 
 # Russian alert texts; English ones come from the rule's summary.
-ALERTS_RU = {
-    "Exposed file served": "Файл с секретами отдан посетителю: {uri}. Уберите его из web root и смените все секреты, что в нём были.",
-    "SSH login": "Вход по SSH с {ip} ({country}). Если это были не вы, действуйте сейчас.",
-    "Many server errors": "Больше 5% запросов за 10 минут закончились ошибкой 5xx ({A} из {B}).",
-    "Disk almost full": "Диск / заполнен на {B}%.",
-    "Memory almost full": "Память занята на {B}%.",
-}
-ALERT_NAMES_RU = {
-    "Exposed file served": "Утёк файл", "SSH login": "Вход по SSH",
-    "Many server errors": "Много ошибок 5xx", "Disk almost full": "Диск почти заполнен",
-    "Memory almost full": "Память почти заполнена",
-}
+def load_alerts_ru():
+    """Alert names and texts in Russian, by rule title, from the file that
+    trafficmap.sh reads too (config/i18n/alerts.ru.tsv; /app in the
+    container). Without it the alerts stay in English."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    names, texts = {}, {}
+    for path in (os.path.join(here, "alerts.ru.tsv"), os.path.join(here, "..", "config", "i18n", "alerts.ru.tsv")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    cols = line.rstrip("\n").split("\t")
+                    if line.startswith("#") or len(cols) < 4:
+                        continue
+                    names[cols[0]], texts[cols[0]] = cols[2], cols[3]
+            break
+        except OSError:
+            continue
+    return names, texts
+
+
+ALERT_NAMES_RU, ALERTS_RU = load_alerts_ru()
 
 # ----------------------------------------------------------------- state ----
 
