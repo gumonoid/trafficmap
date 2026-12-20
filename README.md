@@ -38,7 +38,7 @@ Then, from your computer:
 ssh -L 3000:127.0.0.1:3000 you@your-server
 ```
 
-and open <http://localhost:3000> (user `admin`, password in `.env`). Dashboards are in the **trafficmap** folder.
+and open <http://localhost:3000> (user `admin`, password in `.env`). Dashboards are in the **trafficmap** folder. Grafana is dark by default: `GRAFANA_THEME=light` or `system` (follows your browser and OS) in `.env` changes it for everyone, and each user can pick their own in Profile → Preferences.
 
 Then, as the user that runs Docker:
 
