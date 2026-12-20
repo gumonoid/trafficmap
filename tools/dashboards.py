@@ -10,7 +10,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "config" / "grafana" / "d
 
 # ---------------------------------------------------------------- Traffic --
 COLORS = {
- "exposed": "#ffffff", "crowdsec_ban": "#8e1b1b",
+ "exposed": "text", "crowdsec_ban": "#8e1b1b",
  "visit": "#3fa9f5", "bot": "#8a8f98", "web_probe": "#f5b400", "proxy": "#1fc7a6",
  "command": "#ff4d8d", "download_link": "#ff2d2d", "ssh_login": "#4caf50",
  "ssh_bruteforce": "#ff7a1a", "ssh_silent": "#5c6370", "ssh_garbage": "#a98bf2", "ssh_banned": "#b71c1c",
@@ -37,7 +37,8 @@ DRAW_ORDER=["visit","bot","ssh_silent","ssh_garbage","web_probe","proxy","ssh_br
             "ssh_login","ssh_banned","crowdsec_ban","command","download_link","exposed"]
 assert sorted(DRAW_ORDER)==sorted(COLORS)
 for ref,c in zip(refs,DRAW_ORDER):
-  col=COLORS[c]
+  # The land on the map is dark in either theme: keep "exposed" white there.
+  col="#ffffff" if COLORS[c]=="text" else COLORS[c]
   geo_targets.append({"refId":ref,"datasource":DS,"queryType":"instant","editorMode":"code",
     "expr":'sum by (lat, lon, country, city, org, category) (count_over_time({job=~"web|ssh|fail2ban|crowdsec", category="%s", category=~"$category", country=~"$country"} | lat != "" [$__range])) or label_replace(label_replace(vector(0), "lat", "none", "", ""), "lon", "none", "", "")' % c})
   geo_layers.append({"type":"markers","name":c,"tooltip":True,"filterData":{"id":"byRefId","options":ref},

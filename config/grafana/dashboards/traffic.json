@@ -1300,7 +1300,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#ffffff"
+                  "fixedColor": "text"
                 }
               }
             ]
@@ -2007,7 +2007,7 @@
                     "type": "value",
                     "options": {
                       "exposed": {
-                        "color": "#ffffff",
+                        "color": "text",
                         "index": 0
                       },
                       "crowdsec_ban": {
@@ -2193,7 +2193,7 @@
                     "type": "value",
                     "options": {
                       "exposed": {
-                        "color": "#ffffff",
+                        "color": "text",
                         "index": 0
                       },
                       "crowdsec_ban": {

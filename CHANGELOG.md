@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Theme**: `GRAFANA_THEME` sets Grafana's look: `dark` (the default), `light` or `system`, which follows your browser and OS. Exposed files keep a visible colour in either theme.
 - **Email**: alerts and the daily digest by email, through your SMTP server (`SMTP_HOST`, `EMAIL_TO` and the rest in `.env`).
 - **Faster first start**: `up` no longer waits 10 minutes when the logs are still empty, or when Alloy cannot open some of them: it names those files and says how to fix their permissions.
 - **`test`**: sends a test alert and a test digest to every channel and says which ones failed and why.
