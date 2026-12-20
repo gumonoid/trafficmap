@@ -12,7 +12,9 @@
 - **The last days at once.** On the first start it reads your existing logs, so the map is not empty.
 - **Privacy by default.** Ordinary visitors' addresses are shortened to their network and kept 7 days; attacks keep the full address as evidence.
 
-![Key numbers, exposed files and the map](docs/overview.png)
+| Dark (default) | Light |
+| --- | --- |
+| ![Key numbers, exposed files and the map, dark theme](docs/overview.png) | ![The same in the light theme](docs/overview-light.png) |
 
 ![Requests per second, p95 by endpoint and the endpoint table](docs/performance.png)
 
