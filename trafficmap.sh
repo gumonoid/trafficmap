@@ -568,7 +568,7 @@ cron_install() {
   # Puts this script's lines in the crontab of the user running it (the one
   # that runs Docker), in place of earlier ones; --remove takes them out.
   local current
-  command -v crontab >/dev/null || { echo 'cron: no crontab command here; add the lines from README.md to your scheduler' >&2; return 1; }
+  command -v crontab >/dev/null || { echo 'cron: no crontab command here; add the lines from docs/README.full.md to your scheduler' >&2; return 1; }
   current=$(crontab -l 2>/dev/null | grep -vF '# trafficmap' || true)
   if [ "${1:-}" = --remove ]; then
     { [ -z "$current" ] || printf '%s\n' "$current"; } | crontab -
