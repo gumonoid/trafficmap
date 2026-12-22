@@ -40,7 +40,21 @@ Grafana listens on the server only. From your computer:
 ssh -L 3000:127.0.0.1:3000 you@your-server
 ```
 
-Then open <http://localhost:3000> (user `admin`, password in `.env`). Set alert channels in [`.env`](.env.example) and run `up` again.
+Then open <http://localhost:3000> (user `admin`, password in `.env`).
+
+## Where alerts go
+
+Alerts: an exposed file, an SSH login, many 5xx errors, disk or memory almost full. The daily digest goes to the same places. Set any of these in `.env`, run `up`, then `test`:
+
+| Channel | `.env` |
+| --- | --- |
+| Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| Email | `SMTP_HOST` (`host:port`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `EMAIL_TO` |
+| Slack | `SLACK_WEBHOOK_URL` |
+| Discord | `DISCORD_WEBHOOK_URL` |
+| Your own service | `NOTIFY_WEBHOOK_URL` (JSON webhook) |
+
+Put a password with a `$` in single quotes. With no channel set, alerts show in Grafana only.
 
 ## Full documentation
 
